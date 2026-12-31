@@ -4,12 +4,12 @@
 // This file is also read by sw.js, so it must stay plain: no page code in here.
 self.APP = {
   // Names the saved information on people's phones. Once an app is published, NEVER change it, or they lose sight of their data.
-  id: 'pwa-template',
-  name: 'PWA Starter',
-  version: '1.3.3',
+  id: 'aj-math-path',
+  name: 'AJ Math Path',
+  version: '1.0.0',
   // The template version this app was last matched with. The update-from-template skill changes it.
   template: '1.3.3',
-  url: 'https://jimperry-panda2770.github.io/PWA-Template/',
+  url: 'https://jimperry-panda2770.github.io/aj-math-path/',
 
   // The address that receives feedback. Blank means feedback is off and nothing is sent or stored.
   // To turn it on, see "Feedback" in docs/architecture.md. It needs Jim's approval.
@@ -21,7 +21,7 @@ self.APP = {
   more: 'https://jimperry-panda2770.github.io/app-list/',
   // Shows the share button and QR code. Use false for a private app.
   share: true,
-  invite: 'Try PWA Starter, a simple list that works without a signal.',
+  invite: 'Try AJ Math Path: gentle math practice for everyday life.',
   // Thank outside sources here. Never say where information is stored.
   thanks: 'QR codes are drawn with QR Code Generator by Kazuhiko Arase, under the MIT License. The read aloud icon is by Microsoft, from Fluent System Icons, under the MIT License.',
 
@@ -36,39 +36,8 @@ self.APP = {
   testing: true,
 
   notes: [
-    { version: '1.3.3', date: 'December 31, 2026', main: 'Tap a short message to close it.', items: [
-      'The short messages at the bottom of the screen close with a tap. A tap no longer goes through to what is behind them.',
-      'Each one has a read aloud button. It stays on the screen until the reading is done.'
-    ] },
-    { version: '1.3.2', date: 'December 31, 2026', main: 'The picture in Feedback shows theme colors and checkboxes.', items: [
-      'Theme colors and checkboxes were blank in the picture you can add to feedback. They now show.',
-      'A tick only shows where the screen has nothing private on it.'
-    ] },
-    { version: '1.3.1', date: 'December 30, 2026', main: 'The small picture in Feedback is easier to tap.', items: [
-      'The small picture in Feedback is wider on phones, so it’s easier to tap.',
-      'Searching in Help finds words with signs in them, such as “&”.'
-    ] },
-    { version: '1.3.0', date: 'December 30, 2026', main: 'Add a picture of the screen to your feedback.', items: [
-      'Feedback can include a picture of the screen you were on. It goes only if you tick its box, and tapping it shows all of it first.',
-      'Your words and photos are covered in the picture.'
-    ] },
-    { version: '1.2.0', date: 'December 30, 2026', main: 'Your phone’s Back button works inside the app.', items: [
-      'Back closes what’s open, and asks before you lose something you typed. On the main screen, press it twice to leave.',
-      'Light and dark now shows three choices: System, Light and Dark. System follows your phone.',
-      'When feedback is on, a speech bubble is on every screen. Feedback opens on top, so you don’t lose your place, and you can send another.',
-      'The five rating stars always stay on one row.'
-    ] },
-    { version: '1.1.0', date: 'December 30, 2026', main: 'The app looks for updates sooner.', items: [
-      'The app looks for an update when you come back after 10 minutes, not an hour.',
-      'The app now uses the kit that all our apps will share.'
-    ] },
-    { version: '1.0.0', date: 'December 29, 2026', main: 'The first version.', items: [
-      'Keep a simple list that works without a signal.',
-      'Save a backup file, bring it back, or go back to an earlier copy.',
-      'Choose from four color themes with light, dark and high contrast, and four text sizes.',
-      'Help with a search box, a short walkthrough and read aloud.',
-      'Share the app with a link or a QR code.',
-      'Updates wait until you say yes.'
+    { version: '1.0.0', date: 'December 31, 2026', main: 'The first version of AJ Math Path.', items: [
+      'The app has its own name and icon.'
     ] }
   ]
 };
