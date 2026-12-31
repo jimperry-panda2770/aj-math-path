@@ -9,7 +9,7 @@ async function start(page, site) { await watch(page); const got = await withInbo
 
 // Every action that opens a screen, with words that should show. A new action has to be added to one of these two lists, or this test fails.
 const SCREENS = { menu: 'Menu', help: 'Help', walk: 'Welcome', privacy: 'Privacy', backups: 'Backup', look: 'Colors and text size', credits: 'About this app', news: 'What’s new', install: 'Put it on your phone', share: 'Share this app', erase: '', setaside: '', tasks: '', vote: '', beta: '', betanew: '' };
-const NOT_SCREENS = ['read', 'feedback', 'close', 'askyes', 'grown', 'sharelink', 'installnow', 'apps', 'later', 'reload', 'update', 'check', 'taskdone', 'tasklater', 'saveraw', 'backup', 'bringback', 'walkto', 'betagood', 'betabad', 'mode', 'topic', 'pick', 'level', 'resume', 'again', 'home', 'key', 'erase1', 'count', 'countone', 'showme', 'checkit', 'voice'];
+const NOT_SCREENS = ['read', 'feedback', 'close', 'askyes', 'grown', 'sharelink', 'installnow', 'apps', 'later', 'reload', 'update', 'check', 'taskdone', 'tasklater', 'saveraw', 'backup', 'bringback', 'walkto', 'betagood', 'betabad', 'mode', 'topic', 'pick', 'solve', 'box', 'op', 'num', 'wipe', 'gosolve', 'level', 'resume', 'again', 'home', 'key', 'erase1', 'count', 'countone', 'showme', 'checkit', 'voice'];
 
 test('no screen shows a made-up private detail in the picture', async ({ page, site }) => {
   test.setTimeout(90000); await start(page, site); const list = await picture(page); none(list, 'Home'); expect(list.words).toContain('Counting');

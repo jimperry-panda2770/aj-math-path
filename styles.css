@@ -103,6 +103,10 @@ main.card { gap: .45rem; padding-top: .6rem; padding-bottom: calc(.6rem + env(sa
 main.card .answer { min-height: 2.5rem; }
 main.card .keys button { min-height: 2.9rem; }
 main.card .rods i { height: 2rem; }
+/* Solve It With Me: the two boxes for the person's numbers */
+main .box { display: flex; justify-content: space-between; align-items: center; }
+.box b { font-size: 1.8rem; min-width: 3rem; text-align: right; }
+
 /* Coins */
 .shown { display: flex; justify-content: center; min-height: 100px; align-items: center; }
 .coin { display: block; flex: none; }

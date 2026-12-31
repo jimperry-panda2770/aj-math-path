@@ -96,3 +96,19 @@ test('coins: the question and the pictures don’t give the name away to a scree
   await site.open(page); await page.locator('[data-topic="coins"]').click(); await page.locator('[data-level="17"]').click();
   for (const b of await page.locator('[data-do="pick"]').all()) expect(await b.getAttribute('aria-label')).not.toMatch(/penny|nickel|dime|quarter/i);
 });
+
+const own = async (page, a, op, b) => {
+  await page.locator('[data-do="solve"]').click(); for (const d of String(a)) await page.locator(`[data-do="num"][data-n="${d}"]`).click();
+  await page.locator(`[data-do="op"][data-op="${op}"]`).click(); await page.locator('[data-do="box"][data-box="b"]').click(); for (const d of String(b)) await page.locator(`[data-do="num"][data-n="${d}"]`).click();
+  await page.locator('[data-do="gosolve"]').click();
+};
+
+test('Solve It With Me coaches a typed problem and saves nothing about it', async ({ page, site }) => {
+  await site.open(page); const before = await page.evaluate(k => localStorage.getItem(k), site.key); await own(page, 36, 'add', 27);
+  await expect(page.locator('.sum .now')).toHaveText(['6', '7']); await type(page, 13); await expect(page.locator('.sum .carry')).toHaveText('1'); await type(page, 6);
+  await expect(page.locator('#main')).toContainText('36 plus 27 makes 63'); expect(await page.evaluate(k => localStorage.getItem(k), site.key)).toBe(before);
+});
+
+test('Solve It With Me asks for the bigger number first when taking away', async ({ page, site }) => {
+  await site.open(page); await own(page, 7, 'sub', 21); await expect(page.locator('.note')).toContainText('bigger number first'); await expect(page.locator('.sum')).toHaveCount(0);
+});

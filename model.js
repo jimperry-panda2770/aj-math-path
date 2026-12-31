@@ -100,6 +100,12 @@ self.Model = (() => {
     return [...turn, again].map(coin => ({ kind: 'coin', ask, coin, order: shuffle(ids), answer: ask === 'value' ? COINS.find(c => c.id === coin).cents : coin }));
   }
 
+  // A problem the person typed: numbers from 0 to 99. It is never saved. Gives nothing back if it can't be worked.
+  function problem(a, op, b) {
+    if (!isCount(a, 99) || !isCount(b, 99) || (op === 'sub' && b > a)) return null;
+    return op === 'sub' ? difference(a, b) : sum(a, b);
+  }
+
   // A card is: the kind, the numbers shown (null is the blank), the answer, and the step between numbers.
   function card(level, pick) {
     if (level > 10) return subtraction(level, pick);
@@ -134,7 +140,7 @@ self.Model = (() => {
   const fresh = () => ({ schema: SCHEMA, mode: 'guide', voice: true, done: Object.fromEntries(LEVELS.map(l => [l.id, 0])), place: null });
 
   return {
-    id: APP.id, schema: SCHEMA, SET, LEVELS, cards, columns, borrowing, COINS, newSeed, fresh,
+    id: APP.id, schema: SCHEMA, SET, LEVELS, cards, columns, borrowing, problem, COINS, newSeed, fresh,
     schemaOf: value => value?.schema,
     migrations: {
       // Shape 2 adds a count for each of the five kinds of addition.

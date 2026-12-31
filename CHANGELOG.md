@@ -10,6 +10,7 @@ What changed in each version, for developers. People see the notes in `version.j
 - Addition practice: five kinds up to 100, column by column, with blocks, number line and animated carrying.
 - Subtraction practice: five kinds up to 99, with animated borrowing.
 - Coin practice: three kinds, with drawn coins at true relative sizes.
+- Solve It With Me: coached adding and taking away for typed numbers 0 to 99. Nothing about it is saved.
 
 ### Saved data
 - First version. Shape 4 adds counts for coins, shape 3 counts for subtraction and shape 2 for addition; shapes 1 to 3 (testing only, never published) upgrade and keep a copy.
