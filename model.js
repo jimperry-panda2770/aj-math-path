@@ -97,7 +97,7 @@ self.Model = (() => {
     const ids = COINS.map(c => c.id), turn = shuffle(ids);
     const again = turn.slice(0, -1)[pick(0, turn.length - 2)];
     const ask = { 16: 'name', 17: 'find', 18: 'value' }[level];
-    return [...turn, again].map(coin => ({ kind: 'coin', ask, coin, order: shuffle(ids), answer: ask === 'value' ? COINS.find(c => c.id === coin).cents : coin }));
+    return [...turn, again].map(coin => ({ kind: 'coin', ask, coin, side: pick(0, 1) ? 'back' : 'front', order: shuffle(ids), answer: ask === 'value' ? COINS.find(c => c.id === coin).cents : coin }));
   }
 
   // A problem the person typed: numbers from 0 to 99. It is never saved. Gives nothing back if it can't be worked.

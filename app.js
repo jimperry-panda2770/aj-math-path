@@ -61,23 +61,24 @@
     return step && step.borrow ? `${step.parts[0] - 10} take away ${step.parts[1]} is not enough. Borrow a ten: now it’s ${step.parts[0]}.` : '';
   };
 
-  /* Drawn coins, at their true sizes next to each other. Only the penny is copper, and only the dime and quarter have ridged edges. */
+  /* Coin pictures, shown at their true sizes next to each other. */
   const LOOKS = {
-    penny: { size: 79, fill: '#b87333', says: 'A small copper coin with a smooth edge', hint: 'It’s the only copper-colored coin.' },
-    nickel: { size: 87, fill: '#c3c8cd', says: 'A medium silver coin with a smooth edge', hint: 'It’s silver and thick, with a smooth edge.' },
-    dime: { size: 74, fill: '#d3d7dc', says: 'The smallest coin, silver with a ridged edge', hint: 'It’s the smallest coin, with a ridged edge.' },
-    quarter: { size: 100, fill: '#d3d7dc', says: 'The largest coin, silver with a ridged edge', hint: 'It’s the biggest coin, with a ridged edge.' }
+    penny: { size: 79, says: 'A small copper coin with a smooth edge', hint: 'It’s the only copper-colored coin.' },
+    nickel: { size: 87, says: 'A medium silver coin with a smooth edge', hint: 'It’s silver and thick, with a smooth edge.' },
+    dime: { size: 74, says: 'The smallest coin, silver with a ridged edge', hint: 'It’s the smallest coin, with a ridged edge.' },
+    quarter: { size: 100, says: 'The largest coin, silver with a ridged edge', hint: 'It’s the biggest coin, with a ridged edge.' }
   };
   const coinName = id => Model.COINS.find(c => c.id === id).name.toLowerCase();
   const worth = id => { const n = Model.COINS.find(c => c.id === id).cents; return `${n} ${n === 1 ? 'cent' : 'cents'}`; };
-  function coin(id, small = false) {
-    const look = LOOKS[id], size = Math.round(look.size * (small ? 0.6 : 1)), ridged = id === 'dime' || id === 'quarter';
-    return `<svg class="coin" width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="${look.fill}" stroke="#4a4d55" stroke-width="3"/>${ridged ? '<circle cx="50" cy="50" r="45" fill="none" stroke="#4a4d55" stroke-width="6" stroke-dasharray="2 3"/>' : ''}<circle cx="50" cy="50" r="36" fill="none" stroke="#4a4d55" stroke-width="1.5"/></svg>`;
+  function coin(id, side, small = false) {
+    const size = Math.round(LOOKS[id].size * (small ? 0.6 : 1));
+    return `<img class="coin" src="coin-${id}-${side}.png" width="${size}" height="${size}" alt="">`;
   }
-  const chart = () => `<ul class="coinchart">${Model.COINS.map(c => `<li>${coin(c.id, true)}<b>${c.name}</b><span>${worth(c.id)}</span></li>`).join('')}</ul>`;
+  const chart = side => `<ul class="coinchart">${Model.COINS.map(c => `<li>${coin(c.id, side, true)}<b>${c.name}</b><span>${worth(c.id)}</span></li>`).join('')}</ul>`;
+  const PLACEHOLDER = '<p class="soft small stand-in">Placeholder drawings. Coin photos are coming.</p>';
   function coinCard(card, helping) {
-    if (card.ask === 'find') return `<div class="choices coins">${card.order.map(id => `<button type="button" data-do="pick" data-coin="${id}" aria-label="${LOOKS[id].says}">${coin(id)}</button>`).join('')}</div>${helping ? chart() : ''}`;
-    return `<p class="shown" role="img" aria-label="${LOOKS[card.coin].says}">${coin(card.coin)}</p>${helping ? chart() : ''}${card.ask === 'name' ? `<div class="choices">${card.order.map(id => `<button class="btn" type="button" data-do="pick" data-coin="${id}">${Model.COINS.find(c => c.id === id).name}</button>`).join('')}</div>` : ''}`;
+    if (card.ask === 'find') return `<div class="choices coins">${card.order.map(id => `<button type="button" data-do="pick" data-coin="${id}" aria-label="${LOOKS[id].says}">${coin(id, card.side)}</button>`).join('')}</div>${helping ? chart(card.side) : ''}${PLACEHOLDER}`;
+    return `<p class="shown" role="img" aria-label="${LOOKS[card.coin].says}">${coin(card.coin, card.side)}</p>${helping ? chart(card.side) : ''}${card.ask === 'name' ? `<div class="choices">${card.order.map(id => `<button class="btn" type="button" data-do="pick" data-coin="${id}">${Model.COINS.find(c => c.id === id).name}</button>`).join('')}</div>` : ''}${PLACEHOLDER}`;
   }
 
   // The words for a card.
@@ -333,7 +334,7 @@
     ['Counting practice', ['Choose <b>Counting</b>. Then choose <b>Guide me</b> to see help first, or <b>Let me try</b> to work on your own. Then pick a kind of counting.', 'Type with the big number buttons and tap <b>Check</b>. <b>Show me</b> and <b>Count with me</b> go one step for each tap.']],
     ['Adding', ['Choose <b>Adding</b> on the first screen. Bigger numbers are added one column at a time, starting on the right.', 'When a column makes ten or more, the app carries the 1 for you to see.']],
     ['Subtracting', ['Choose <b>Subtracting</b> on the first screen. What’s left is called the difference.', 'When the top number is too small, the app borrows a ten and shows where it came from.']],
-    ['Coins', ['Choose <b>Coins</b> on the first screen. <b>Show me</b> puts all four coins side by side with their names and worth.', 'The coins are drawings at their true sizes next to each other. Practice with real coins too.']],
+    ['Coins', ['Choose <b>Coins</b> on the first screen. <b>Show me</b> puts all four coins side by side with their names and worth.', 'For now the coins are placeholder drawings, sized to match each other. Practice with real coins too.']],
     ['Solve It With Me', ['Type any two numbers up to 99, choose <b>Add</b> or <b>Take away</b>, then tap <b>Start</b>. The app coaches you; it doesn’t just give the answer.', 'Your own problems are not saved.']],
     ['Breaks and stopping', ['A set is five cards. A short break idea follows each set.', 'Tap <b>Stop for now</b> at any time. <b>Keep going</b> on the first screen brings you back to your card.']],
     ['Keep your progress safe', ['Your progress is only on this device. Tap <b>Menu</b>, then <b>Backup</b>, to save a backup file.']],

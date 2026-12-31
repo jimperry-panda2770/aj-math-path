@@ -112,3 +112,9 @@ test('Solve It With Me coaches a typed problem and saves nothing about it', asyn
 test('Solve It With Me asks for the bigger number first when taking away', async ({ page, site }) => {
   await site.open(page); await own(page, 7, 'sub', 21); await expect(page.locator('.note')).toContainText('bigger number first'); await expect(page.locator('.sum')).toHaveCount(0);
 });
+
+test('coins are shown as pictures of both sides, and they load without a signal', async ({ page, context, site }) => {
+  await site.open(page); await site.ready(page); await context.setOffline(true); await page.reload(); await page.locator('[data-topic="coins"]').click(); await page.locator('[data-level="17"]').click();
+  await expect(page.locator('.choices img.coin')).toHaveCount(4);
+  await expect.poll(() => page.locator('.choices img.coin').evaluateAll(all => all.every(i => i.naturalWidth === 200))).toBe(true);
+});

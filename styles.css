@@ -108,6 +108,7 @@ main .box { display: flex; justify-content: space-between; align-items: center; 
 .box b { font-size: 1.8rem; min-width: 3rem; text-align: right; }
 
 /* Coins */
+.stand-in { text-align: center; }
 .shown { display: flex; justify-content: center; min-height: 100px; align-items: center; }
 .coin { display: block; flex: none; }
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }

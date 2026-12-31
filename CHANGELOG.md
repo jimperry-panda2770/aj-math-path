@@ -9,7 +9,7 @@ What changed in each version, for developers. People see the notes in `version.j
 - Counting practice: five kinds, guided or on your own, number line, breaks and resume.
 - Addition practice: five kinds up to 100, column by column, with blocks, number line and animated carrying.
 - Subtraction practice: five kinds up to 99, with animated borrowing.
-- Coin practice: three kinds, with drawn coins at true relative sizes.
+- Coin practice: three kinds, with our own placeholder drawings, fronts and backs, at true relative sizes. Real photos to follow.
 - Solve It With Me: coached adding and taking away for typed numbers 0 to 99. Nothing about it is saved.
 
 ### Saved data

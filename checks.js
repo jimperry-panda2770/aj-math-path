@@ -11,7 +11,7 @@ APP.tests = {
     ['add-blocks', 'On an adding card, tap <b>Show me</b> several times.', 'One more block and one more number on the line light up with each tap.'],
     ['borrow', 'Tap <b>Subtracting</b>, then <b>Borrow a ten</b>. Take away the right column, then the left.', 'A digit is crossed out, what’s left drops in above it, and the next column shows its new number.'],
     ['coin-name', 'Tap <b>Coins</b>, then <b>Name the coin</b>. Tap a wrong name, then the right one.', 'A gentle hint shows, then the next card.'],
-    ['coin-real', 'Hold real coins beside the drawings on a <b>Find the coin</b> card.', 'Say whether the sizes and colors help you match them.'],
+    ['coin-real', 'Hold real coins beside the placeholder drawings on a <b>Find the coin</b> card.', 'Say whether the sizes and colors help you match them.'],
     ['solve', 'Tap <b>Solve It With Me</b>. Type 36, keep <b>Add</b>, tap <b>Second number</b>, type 27, then <b>Start</b>.', 'The app works it with you one column at a time, ending at 63.'],
     ['resume', 'Stop on card 3 with <b>Stop for now</b>. Close the app and open it again.', '<b>Keep going</b> brings you back to card 3.'],
     ['break', 'Finish five cards.', 'A break idea shows, with a choice to keep going or <b>Stop for today</b>.']

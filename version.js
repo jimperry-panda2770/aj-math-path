@@ -40,7 +40,7 @@ self.APP = {
       'Five kinds of counting practice, with Guide me and Let me try.',
       'Five kinds of addition, one column at a time, with blocks and a carried ten you can watch.',
       'Five kinds of subtraction, with borrowing shown step by step.',
-      'Coin practice: name a coin, find it, or say what it’s worth.',
+      'Coin practice with placeholder drawings until photos are ready: name a coin, find it, or say what it’s worth.',
       'Solve It With Me: type your own problem and be coached through it.',
       'A break idea after every five cards, and your place is kept.'
     ] }
