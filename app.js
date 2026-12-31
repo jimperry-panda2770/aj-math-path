@@ -12,6 +12,7 @@
   const when = at => new Date(at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
   const BREAKS = ['Take a sip of water.', 'Stretch your arms and shoulders.', 'Rest your eyes. Look at something far away.', 'Take three slow breaths.'];
   // These are for this visit only, and are never saved.
+  let topic = state?.place?.level > 5 ? 'add' : 'count', col = 0, told = '';
   let screen = 'home', deck = [], typed = '', misses = 0, shown = 0, counted = 0, setsNow = 0;
 
   function save() {
@@ -35,26 +36,57 @@
 
   function drawHome() {
     screen = 'home';
-    const place = state.place, mode = (id, words) => `<button class="btn ${state.mode === id ? 'main' : ''}" type="button" data-do="mode" data-mode="${id}" aria-pressed="${state.mode === id}">${words}</button>`;
-    main.innerHTML = `${header()}<main id="main">${title('Counting')}
+    const place = state.place, pickTopic = (id, words) => `<button class="btn ${topic === id ? 'main' : ''}" type="button" data-do="topic" data-topic="${id}" aria-pressed="${topic === id}">${words}</button>`, mode = (id, words) => `<button class="btn ${state.mode === id ? 'main' : ''}" type="button" data-do="mode" data-mode="${id}" aria-pressed="${state.mode === id}">${words}</button>`;
+    main.innerHTML = `${header()}<main id="main">${title(topic === 'add' ? 'Adding' : 'Counting')}
+      <div class="pair" role="group" aria-label="What to practice">${pickTopic('count', 'Counting')}${pickTopic('add', 'Adding')}</div>
       <div class="pair" role="group" aria-label="How to practice">${mode('guide', 'Guide me')}${mode('try', 'Let me try')}</div>
       ${place ? button('resume', `Keep going: ${Model.LEVELS[place.level - 1].name}, card ${place.at + 1}`, 'main wide') : ''}
-      <ul class="levels">${Model.LEVELS.map(l => `<li><button class="btn wide" type="button" data-do="level" data-level="${l.id}"><b>${l.name}</b><span>${l.about}${state.done[l.id] ? `. ${cardsWord(state.done[l.id])} done` : ''}</span></button></li>`).join('')}</ul></main>`;
+      <ul class="levels">${Model.LEVELS.filter(l => (l.id > 5) === (topic === 'add')).map(l => `<li><button class="btn wide" type="button" data-do="level" data-level="${l.id}"><b>${l.name}</b><span>${l.about}${state.done[l.id] ? `. ${cardsWord(state.done[l.id])} done` : ''}</span></button></li>`).join('')}</ul></main>`;
   }
 
   function begin(level, seed, at) {
     state.place = { level, seed, at }; save();
     deck = Model.cards(level, seed); screen = 'card'; startCard(); Back.need(2);
   }
-  function startCard() { typed = ''; misses = 0; shown = 0; counted = 0; drawCard(); aloud(question(deck[state.place.at])); $('h1').focus(); }
+  function startCard() { col = 0; told = ''; typed = ''; misses = 0; shown = 0; counted = 0; drawCard(); aloud(question(deck[state.place.at])); $('h1').focus(); }
 
   // The words for a card.
   function question(card) {
+    if (card.kind === 'add') {
+      const step = card.steps[col], add = step.parts.join(' plus ');
+      return `${card.a} plus ${card.b}. ${step.col === 'all' ? 'How many altogether?' : `Add the ${step.col}: ${add}.`}`;
+    }
     if (card.kind === 'things') return 'Tap each block to count it. Then type how many.';
     const way = card.step > 0 ? `Count forward by ${card.step}` : 'Count backward by 1';
     return `${way}. What number is missing?`;
   }
   const hintFor = card => card.kind === 'things' ? 'Tap the blocks one at a time. The last number you hear is how many.' : `Each number is ${Math.abs(card.step)} ${card.step > 0 ? 'more' : 'less'} than the one before it.`;
+
+  // The sum written the way it is on paper, with the column being worked marked.
+  function paper(card) {
+    const step = card.steps[col], wide = String(card.answer).length, places = Array.from({ length: wide }, (_, i) => 10 ** (wide - 1 - i));
+    const digit = (n, place) => (n >= place || place === 1 ? Math.floor(n / place) % 10 : '');
+    const now = place => step.col === 'all' || place === 10 ** col;
+    const carried = place => col > 0 && place === 10 ** col && card.steps[col - 1].total >= 10;
+    const cells = (kind, fill) => places.map(place => fill(place, kind)).join('');
+    const number = n => cells('', place => `<span class="${now(place) && digit(n, place) !== '' ? 'now' : ''}">${digit(n, place)}</span>`);
+    return `<div class="sum w${wide}" role="img" aria-label="${card.a} plus ${card.b}">
+      <b></b>${cells('', place => (carried(place) ? '<span class="carry">1</span>' : '<span></span>'))}
+      <b></b>${number(card.a)}<b>+</b>${number(card.b)}<hr>
+      <b></b>${cells('', place => (place < 10 ** col ? `<span class="total">${digit(card.answer, place)}</span>` : '<span></span>'))}</div>`;
+  }
+
+  // Blocks for the column being worked, one group for each number. Tens are drawn as rods. Show me lights them one by one.
+  function groups(step) {
+    const lit = shown > 0 ? step.parts[0] + shown - 1 : 0;
+    let i = 0;
+    return `<div class="groups ${step.col === 'tens' ? 'rods' : ''}" aria-hidden="true">${step.parts.map(n => `<span class="group">${Array.from({ length: n }, () => `<i class="${i++ < lit ? 'lit' : ''}"></i>`).join('')}</span>`).join('')}</div>`;
+  }
+  // Counting on: start at the first number, then one hop for each tap of Show me.
+  function hops(step) {
+    const from = step.parts[0];
+    return `<ol class="numline" aria-label="Number line">${Array.from({ length: step.total - from + 1 }, (_, i) => `<li class="${i < shown ? 'lit' : ''}">${from + i === step.total && i >= shown ? '?' : from + i}</li>`).join('')}</ol>`;
+  }
 
   // A number line from the first shown number up to the answer, one hop for each tap of Show me.
   function line(card) {
@@ -66,16 +98,20 @@
   function drawCard() {
     const card = deck[state.place.at], level = Model.LEVELS[state.place.level - 1], guide = state.mode === 'guide';
     const helping = guide || shown > 0 || misses >= 2, reveal = misses >= 3;
-    const picture = card.kind === 'things'
+    const step = card.kind === 'add' ? card.steps[col] : null, answer = step ? step.total : card.answer;
+    const picture = step
+      ? `${paper(card)}${groups(step)}${helping ? hops(step) : ''}`
+      : card.kind === 'things'
       ? `<div class="blocks">${Array.from({ length: card.answer }, (_, i) => `<button type="button" data-do="count" data-i="${i}" class="${i < counted ? 'lit' : ''}" aria-label="Block">${i < counted ? i + 1 : ''}</button>`).join('')}</div>`
       : `<p class="row">${card.row.map(n => `<span>${n ?? (typed || '?')}</span>`).join('')}</p>${helping ? line(card) : ''}`;
-    const note = reveal ? `It’s ${card.answer}. Type ${card.answer}, then tap Check.` : misses === 2 ? (card.kind === 'things' ? 'Not yet. Count the blocks together.' : 'Not yet. Tap Show me and follow the number line.') : misses === 1 ? `Not yet. ${hintFor(card)}` : guide ? hintFor(card) : '';
-    main.innerHTML = `${header()}<main id="main">${title(level.name)}
+    const hint = step ? `Start at ${step.parts[0]} and count on ${step.total - step.parts[0]} more.` : hintFor(card);
+    const note = reveal ? `It’s ${answer}. Type ${answer}, then tap Check.` : misses === 2 ? (card.kind === 'things' ? 'Not yet. Count the blocks together.' : 'Not yet. Tap Show me and follow the number line.') : misses === 1 ? `Not yet. ${hint}` : told || (guide ? hint : '');
+    main.innerHTML = `${header()}<main id="main" class="card">${title(level.name)}
       <p class="soft">Card ${state.place.at + 1} of ${Model.SET}</p><p>${question(card)}</p>${picture}
       <p class="note" role="status">${note}</p>
       <output class="answer" aria-label="Your answer">${typed || '&nbsp;'}</output>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-do="key" data-n="${n}">${n}</button>`).join('')}<button type="button" data-do="erase1">Erase</button><button type="button" data-do="key" data-n="0">0</button><button type="button" class="go" data-do="checkit">Check</button></div>
-      <div class="pair">${card.kind === 'row' ? button('showme', 'Show me') : button('countone', 'Count with me')}${button('home', 'Stop for now')}</div></main>`;
+      <div class="pair">${card.kind === 'things' ? button('countone', 'Count with me') : button('showme', 'Show me')}${button('home', 'Stop for now')}</div></main>`;
   }
 
   function drawRest() {
@@ -89,6 +125,7 @@
 
   const redraw = keep => { drawCard(); if (keep) $(keep)?.focus(); };
   ACTIONS.mode = b => { state.mode = b.dataset.mode; save(); drawHome(); $(`[data-mode="${state.mode}"]`).focus(); };
+  ACTIONS.topic = b => { topic = b.dataset.topic; drawHome(); $(`[data-topic="${topic}"]`).focus(); };
   ACTIONS.level = b => begin(Number(b.dataset.level), Model.newSeed(), 0);
   ACTIONS.resume = () => begin(state.place.level, state.place.seed, state.place.at);
   ACTIONS.again = () => begin(lastLevel, Model.newSeed(), 0);
@@ -98,16 +135,27 @@
   ACTIONS.count = b => { if (Number(b.dataset.i) < counted) return; counted++; redraw(`[data-i="${b.dataset.i}"]`); aloud(String(counted)); };
   ACTIONS.countone = () => { const card = deck[state.place.at]; counted = counted >= card.answer ? 1 : counted + 1; redraw('[data-do="countone"]'); aloud(String(counted)); };
   ACTIONS.showme = () => {
-    const card = deck[state.place.at], all = card.row.map(n => n ?? card.answer), last = card.row.indexOf(null) + 1;
+    const card = deck[state.place.at];
+    if (card.kind === 'add') {
+      const step = card.steps[col], from = step.parts[0];
+      shown = shown > step.total - from ? 1 : shown + 1; redraw('[data-do="showme"]'); aloud(String(from + shown - 1)); return;
+    }
+    const all = card.row.map(n => n ?? card.answer), last = card.row.indexOf(null) + 1;
     shown = shown >= last ? 1 : shown + 1; redraw('[data-do="showme"]'); aloud(String(all[shown - 1]));
   };
   let lastLevel = 1;
   ACTIONS.checkit = () => {
     const card = deck[state.place.at];
     if (!typed) { say('Type a number first.'); return; }
-    if (Number(typed) !== card.answer) { misses++; typed = ''; redraw('[data-do="checkit"]'); aloud($('.note').textContent); return; }
+    const step = card.kind === 'add' ? card.steps[col] : null;
+    if (Number(typed) !== (step ? step.total : card.answer)) { misses++; typed = ''; redraw('[data-do="checkit"]'); aloud($('.note').textContent); return; }
+    if (step && col < card.steps.length - 1) {
+      const carry = Math.floor(step.total / 10);
+      told = carry ? `${step.total}. Write ${step.total % 10}, and carry ${carry} to the ${card.steps[col + 1].col}.` : `${step.total}. Write ${step.total}.`;
+      col++; typed = ''; misses = 0; shown = 0; redraw('[data-do="checkit"]'); aloud(`${told} ${question(card)}`); return;
+    }
     const { level, seed, at } = state.place; lastLevel = level; state.done[level]++;
-    if (at + 1 < Model.SET) { state.place = { level, seed, at: at + 1 }; if (save()) toast('Yes, that’s it.'); startCard(); }
+    if (at + 1 < Model.SET) { state.place = { level, seed, at: at + 1 }; if (save()) toast(step ? `Yes, ${card.a} plus ${card.b} makes ${card.answer}.` : 'Yes, that’s it.'); startCard(); }
     else { state.place = null; save(); setsNow++; drawRest(); }
   };
 
@@ -168,7 +216,8 @@
 
   /* ---------- Help and the first-use walkthrough ---------- */
   const HELP = [
-    ['Counting practice', ['Choose <b>Guide me</b> to see help first, or <b>Let me try</b> to work on your own. Then pick a kind of counting.', 'Type with the big number buttons and tap <b>Check</b>. <b>Show me</b> and <b>Count with me</b> go one step for each tap.']],
+    ['Counting practice', ['Choose <b>Counting</b>. Then choose <b>Guide me</b> to see help first, or <b>Let me try</b> to work on your own. Then pick a kind of counting.', 'Type with the big number buttons and tap <b>Check</b>. <b>Show me</b> and <b>Count with me</b> go one step for each tap.']],
+    ['Adding', ['Choose <b>Adding</b> on the first screen. Bigger numbers are added one column at a time, starting on the right.', 'When a column makes ten or more, the app carries the 1 for you to see.']],
     ['Breaks and stopping', ['A set is five cards. A short break idea follows each set.', 'Tap <b>Stop for now</b> at any time. <b>Keep going</b> on the first screen brings you back to your card.']],
     ['Keep your progress safe', ['Your progress is only on this device. Tap <b>Menu</b>, then <b>Backup</b>, to save a backup file.']],
     ['Use it without a signal', ['After you’ve opened the app once with a signal, it works without one.']],

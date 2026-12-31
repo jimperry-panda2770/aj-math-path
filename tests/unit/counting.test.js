@@ -5,7 +5,7 @@ const { load, plain } = require('./helpers.js');
 const { Model } = load('version.js', 'model.js');
 
 test('every card has the right answer and stays in range, over 2000 sets of each kind', () => {
-  for (const { id } of Model.LEVELS) for (let seed = 0; seed < 2000; seed++) {
+  for (const id of [1, 2, 3, 4, 5]) for (let seed = 0; seed < 2000; seed++) {
     const cards = plain(Model.cards(id, seed)); assert.equal(cards.length, Model.SET);
     assert.equal(new Set(cards.map(c => JSON.stringify(c))).size, Model.SET, 'no card repeats in a set');
     for (const card of cards) {

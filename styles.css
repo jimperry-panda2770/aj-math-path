@@ -63,7 +63,7 @@ main .btn.main { background: var(--acc); color: var(--accI); }
 .blocks { display: grid; grid-template-columns: repeat(5, minmax(0, 3.4rem)); justify-content: center; gap: .4rem; }
 .blocks button { aspect-ratio: 1; min-height: 44px; border: 2px solid var(--edge); border-radius: 10px; background: var(--card); font-size: 1.4rem; font-weight: 700; }
 .blocks .lit { background: var(--acc); color: var(--accI); }
-.numline { display: flex; justify-content: space-between; margin: 0; padding: .3rem 0 0; list-style: none; border-top: 3px solid var(--edge); }
+.numline { display: flex; flex-wrap: wrap; justify-content: space-between; margin: 0; padding: .3rem 0 0; list-style: none; border-top: 3px solid var(--edge); }
 .numline li { padding: .2rem .6rem; border: 2px solid transparent; border-radius: 999px; font-weight: 700; }
 .numline .lit { background: var(--acc); color: var(--accI); transition: background .4s, color .4s; }
 .note { min-height: 1.4em; text-align: center; }
@@ -71,8 +71,28 @@ main .btn.main { background: var(--acc); color: var(--accI); }
 .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
 .keys button { min-height: 3.2rem; border: 2px solid var(--edge); border-radius: 12px; background: var(--card); font-size: 1.4rem; font-weight: 700; }
 .keys .go { border-color: var(--acc); background: var(--acc); color: var(--accI); }
-@media (prefers-reduced-motion: reduce) { .numline .lit { transition: none; } }
+/* A sum written in columns, its blocks, and the carried ten dropping into place */
+.sum { display: grid; grid-template-columns: repeat(3, 2.6rem); justify-content: center; text-align: center; font-size: 1.9rem; font-weight: 700; line-height: 1.25; }
+.sum > * { min-height: 1.25em; border-radius: 8px; }
+.sum.w1 { grid-template-columns: repeat(2, 2.6rem); }
+.sum.w3 { grid-template-columns: repeat(4, 2.6rem); }
+.sum .now { background: var(--acc); color: var(--accI); }
+.sum .carry { font-size: 1.3rem; border: 2px dashed var(--acc); color: var(--acc); animation: carry 1s ease-out; }
+.sum hr { grid-column: 1 / -1; width: 100%; min-height: 0; margin: .15rem 0; border: 0; border-top: 3px solid var(--ink); }
+@keyframes carry { from { transform: translate(2.6rem, 5.5rem); } }
+.groups { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem 1.2rem; }
+.group { display: grid; grid-template-columns: repeat(5, 1.2rem); gap: .2rem; align-content: start; }
+.groups i { height: 1.2rem; border: 2px solid var(--edge); border-radius: 4px; background: var(--card); }
+.rods .group { grid-template-columns: repeat(5, .7rem); }
+.rods i { height: 2.4rem; }
+.groups .lit { background: var(--acc); border-color: var(--acc); }
+@media (prefers-reduced-motion: reduce) { .numline .lit { transition: none; } .sum .carry { animation: none; } }
 
+/* Cards sit closer together, so the number buttons stay on screen */
+main.card { gap: .45rem; padding-top: .6rem; padding-bottom: calc(.6rem + env(safe-area-inset-bottom)); }
+main.card .answer { min-height: 2.5rem; }
+main.card .keys button { min-height: 2.9rem; }
+main.card .rods i { height: 2rem; }
 /* The swatch for each theme tile */
 .sw-indigo i { background: linear-gradient(90deg, #272b63 50%, #ef8a2e 0); }
 .sw-meadow i { background: linear-gradient(90deg, #12443a 50%, #83dcc0 0); }
