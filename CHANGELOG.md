@@ -4,7 +4,11 @@ What changed in each version, for developers. People see the notes in `version.j
 
 ## [1.0.0] - 2026-12-31
 
+### Saved data
+- Shape 5 adds `reminders` and `place.again`. Older shapes are upgraded, and nothing is lost.
+
 ### Added
+- Warm-up, a check-in that is never saved, own break reminders, a similar card after two misses, and a step list.
 - Name and icons for AJ Math Path, made from PWA-Template 1.3.3.
 - Counting practice: five kinds, guided or on your own, number line, breaks and resume.
 - Addition practice: five kinds up to 100, column by column, with blocks, number line and animated carrying.

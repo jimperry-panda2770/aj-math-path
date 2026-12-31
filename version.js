@@ -42,7 +42,10 @@ self.APP = {
       'Five kinds of subtraction, with borrowing shown step by step.',
       'Coin practice with placeholder drawings until photos are ready: name a coin, find it, or say what it’s worth.',
       'Solve It With Me: type your own problem and be coached through it.',
-      'A break idea after every five cards, and your place is kept.'
+      'A warm-up, and a quick check-in on how today is going.',
+      'A “You are here” list on sums with more than one step.',
+      'A similar card again after a tricky one.',
+      'A break idea after every five cards, with room for your own reminders, and your place is kept.'
     ] }
   ]
 };

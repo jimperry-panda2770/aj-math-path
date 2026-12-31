@@ -2,7 +2,7 @@
 /* What the app remembers, and the rules that make counting cards. No screen code in here.
    Raise "schema" every time the saved shape changes, and add a step to "migrations". Never edit an old step. */
 self.Model = (() => {
-  const SCHEMA = 4, SET = 5;
+  const SCHEMA = 5, SET = 5, MOST = 10, LONG = 60; // cards in a set; own reminders, and their length
   const LEVELS = [
     { id: 1, name: 'Count things', about: 'Up to 10' },
     { id: 2, name: 'Count forward', about: 'Up to 20' },
@@ -136,11 +136,27 @@ self.Model = (() => {
     return list;
   }
 
+  // Three easy counting cards to start with. They are never saved or counted.
+  function warmup(seed) {
+    const pick = picker(seed), numbers = [1, 2, 3, 4, 5];
+    return [0, 1, 2].map(() => ({ kind: 'things', answer: numbers.splice(pick(0, numbers.length - 1), 1)[0] }));
+  }
+
+  // One more card like the one at "at", for after a set. A coin card asks about the same coin, seen again.
+  function similar(level, seed, at) {
+    const set = cards(level, seed), missed = set[at];
+    if (missed.kind === 'coin') return { ...missed, side: missed.side === 'front' ? 'back' : 'front', order: [...missed.order].reverse() };
+    const pick = picker(seed + at + 1), seen = new Set(set.map(c => JSON.stringify(c)));
+    let next = card(level, pick);
+    while (seen.has(JSON.stringify(next))) next = card(level, pick);
+    return next;
+  }
+
   const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
-  const fresh = () => ({ schema: SCHEMA, mode: 'guide', voice: true, done: Object.fromEntries(LEVELS.map(l => [l.id, 0])), place: null });
+  const fresh = () => ({ schema: SCHEMA, mode: 'guide', voice: true, done: Object.fromEntries(LEVELS.map(l => [l.id, 0])), place: null, reminders: [] });
 
   return {
-    id: APP.id, schema: SCHEMA, SET, LEVELS, cards, columns, borrowing, problem, COINS, newSeed, fresh,
+    id: APP.id, schema: SCHEMA, SET, LEVELS, cards, columns, borrowing, problem, COINS, newSeed, fresh, warmup, similar, MOST, LONG,
     schemaOf: value => value?.schema,
     migrations: {
       // Shape 2 adds a count for each of the five kinds of addition.
@@ -148,7 +164,9 @@ self.Model = (() => {
       // Shape 3 adds a count for each of the five kinds of subtraction.
       3: old => ({ ...old, schema: 3, done: { ...old.done, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0 } }),
       // Shape 4 adds a count for each of the three kinds of coin practice.
-      4: old => ({ ...old, schema: 4, done: { ...old.done, 16: 0, 17: 0, 18: 0 } })
+      4: old => ({ ...old, schema: 4, done: { ...old.done, 16: 0, 17: 0, 18: 0 } }),
+      // Shape 5 adds the person's own break reminders, and the extra card that follows a missed one.
+      5: old => ({ ...old, schema: 5, place: old.place && { ...old.place, again: null }, reminders: [] })
     },
 
     /* Checks everything, and builds a new clean object with only the parts we know. It throws when something is wrong. */
@@ -160,10 +178,12 @@ self.Model = (() => {
       let place = null;
       if (value.place !== null) {
         const p = value.place;
-        if (!isObject(p) || !LEVELS.some(l => l.id === p.level) || !isCount(p.seed, 0xFFFFFFFF) || !isCount(p.at, SET - 1)) wrong();
-        place = { level: p.level, seed: p.seed, at: p.at };
+        if (!isObject(p) || !LEVELS.some(l => l.id === p.level) || !isCount(p.seed, 0xFFFFFFFF) || !isCount(p.at, SET) || !(p.again === null || isCount(p.again, SET - 1)) || (p.at === SET && p.again === null)) wrong();
+        place = { level: p.level, seed: p.seed, at: p.at, again: p.again };
       }
-      return { schema: SCHEMA, mode: value.mode, voice: value.voice, done, place };
+      const list = value.reminders;
+      if (!Array.isArray(list) || list.length > MOST || !list.every(r => typeof r === 'string' && r.trim() && r.length <= LONG)) wrong();
+      return { schema: SCHEMA, mode: value.mode, voice: value.voice, done, place, reminders: [...list] };
     }
   };
 })();

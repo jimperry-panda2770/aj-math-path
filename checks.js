@@ -14,6 +14,11 @@ APP.tests = {
     ['coin-real', 'Hold real coins beside the placeholder drawings on a <b>Find the coin</b> card.', 'Say whether the sizes and colors help you match them.'],
     ['solve', 'Tap <b>Solve It With Me</b>. Type 36, keep <b>Add</b>, tap <b>Second number</b>, type 27, then <b>Start</b>.', 'The app works it with you one column at a time, ending at 63.'],
     ['resume', 'Stop on card 3 with <b>Stop for now</b>. Close the app and open it again.', '<b>Keep going</b> brings you back to card 3.'],
+    ['checkin', 'On the first screen, tap <b>Hard</b>.', 'A gentle note shows. Nothing changes unless you tap <b>Use Guide me</b>.'],
+    ['warm-up', 'Tap <b>Warm up</b> and finish it.', 'Three easy counting cards, then back to the first screen. Your progress counts don’t change.'],
+    ['again', 'Miss one card twice, then finish the set.', 'One similar card comes at the end.'],
+    ['reminder', 'Open <b>Menu</b>, then <b>Break reminders</b>, and add one. Finish a set.', 'Your reminder shows at the break.'],
+    ['steps', 'Open a <b>Carry a ten</b> card.', '<b>You are here</b> marks the column, and moves on after you answer.'],
     ['break', 'Finish five cards.', 'A break idea shows, with a choice to keep going or <b>Stop for today</b>.']
   ]
 };

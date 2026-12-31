@@ -8,8 +8,8 @@ async function start(page, site) { await watch(page); const got = await withInbo
   await page.evaluate(all => { for (const s of all) { const p = document.createElement('p'); p.textContent = s; document.querySelector('#main').append(p); } }, SECRETS); return got; }
 
 // Every action that opens a screen, with words that should show. A new action has to be added to one of these two lists, or this test fails.
-const SCREENS = { menu: 'Menu', help: 'Help', walk: 'Welcome', privacy: 'Privacy', backups: 'Backup', look: 'Colors and text size', credits: 'About this app', news: 'What’s new', install: 'Put it on your phone', share: 'Share this app', erase: '', setaside: '', tasks: '', vote: '', beta: '', betanew: '' };
-const NOT_SCREENS = ['read', 'feedback', 'close', 'askyes', 'grown', 'sharelink', 'installnow', 'apps', 'later', 'reload', 'update', 'check', 'taskdone', 'tasklater', 'saveraw', 'backup', 'bringback', 'walkto', 'betagood', 'betabad', 'mode', 'topic', 'pick', 'solve', 'box', 'op', 'num', 'wipe', 'gosolve', 'level', 'resume', 'again', 'home', 'key', 'erase1', 'count', 'countone', 'showme', 'checkit', 'voice'];
+const SCREENS = { menu: 'Menu', help: 'Help', walk: 'Welcome', privacy: 'Privacy', backups: 'Backup', look: 'Colors and text size', reminders: 'Break reminders', credits: 'About this app', news: 'What’s new', install: 'Put it on your phone', share: 'Share this app', erase: '', setaside: '', tasks: '', vote: '', beta: '', betanew: '' };
+const NOT_SCREENS = ['read', 'feedback', 'close', 'askyes', 'grown', 'sharelink', 'installnow', 'apps', 'later', 'reload', 'update', 'check', 'taskdone', 'tasklater', 'saveraw', 'backup', 'bringback', 'walkto', 'betagood', 'betabad', 'mode', 'topic', 'pick', 'solve', 'box', 'op', 'num', 'wipe', 'gosolve', 'level', 'resume', 'again', 'home', 'key', 'erase1', 'count', 'countone', 'showme', 'checkit', 'voice', 'feel', 'easier', 'warmup', 'remind', 'unremind'];
 
 test('no screen shows a made-up private detail in the picture', async ({ page, site }) => {
   test.setTimeout(90000); await start(page, site); const list = await picture(page); none(list, 'Home'); expect(list.words).toContain('Counting');
@@ -86,4 +86,9 @@ test('checkboxes and round choices show, and whether they are ticked only in a s
   await board(page, boxes); let [box, empty, dot, ring] = await see(); for (const [ink] of [box, empty, dot, ring]) expect(ink, 'the outline shows').toBeGreaterThan(20); expect(box[1]).toBeGreaterThan(200); expect(dot[1]).toBeGreaterThan(60); expect(empty[1]).toBeLessThan(10); expect(ring[1]).toBeLessThan(10);
   await board(page, boxes, false); [box, empty, dot, ring] = await see(); for (const [ink, blue] of [box, empty, dot, ring]) { expect(ink, 'the outline shows').toBeGreaterThan(20); expect(blue, 'a tick could be private').toBeLessThan(10); }
   const ticked = [box, empty, dot, ring]; await board(page, boxes.replaceAll(' checked', ''), false); expect(await see(), 'ticked and not ticked look exactly the same').toEqual(ticked);
+});
+
+test('your own reminders stay covered in the picture', async ({ page, site }) => {
+  await start(page, site); await page.evaluate(() => Kit.ACTIONS.reminders()); await page.getByRole('textbox', { name: 'New reminder' }).fill('Zelda Quimby'); await page.getByRole('button', { name: 'Add reminder' }).click(); await expect(page.locator('#ksheet li')).toContainText('Zelda Quimby');
+  const got = await picture(page); expect(got.words).toContain('Break reminders'); expect(got.words).not.toContain('Zelda');
 });
