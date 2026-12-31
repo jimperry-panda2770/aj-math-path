@@ -1,11 +1,5 @@
 'use strict';
-// Realistic saved information, exactly as older versions of the starter app would have stored it.
-// When you change a saved shape, add a sample of the OLD shape here first. Never edit an old sample.
-const TRICKY = ['Milk', 'Call Grandma 📞', 'Buy 2" screws & <b>bolts</b>', 'Crème brûlée for José', 'שלום / 你好', "Don't forget the kids' forms"];
-
+// Saved progress exactly as each version stored it. When the shape changes, add the OLD shape here first. Never edit an old sample.
 module.exports = {
-  TRICKY,
-  1: JSON.stringify(TRICKY),
-  2: JSON.stringify({ schema: 2, items: TRICKY.map((text, i) => ({ text, done: i % 2 === 1 })) }),
-  3: JSON.stringify({ schema: 3, items: TRICKY.map((text, i) => ({ id: `item-${i}`, text, done: i % 2 === 1, made: 1766000000000 + i })) })
+  1: JSON.stringify({ schema: 1, mode: 'try', voice: false, done: { 1: 5, 2: 3, 3: 0, 4: 0, 5: 1 }, place: { level: 2, seed: 12345, at: 3 } })
 };

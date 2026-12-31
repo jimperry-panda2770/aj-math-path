@@ -4,6 +4,10 @@
 // Words in <b> are names on the screen, exactly as shown. This file is public: never put names or private details in it.
 APP.tests = {
   '1.0.0': [
-    ['name-icon', 'Add the app to your Home Screen and look at it there.', 'It’s called Math Path, with an icon of three rising blocks and a plus sign.']
+    ['name-icon', 'Add the app to your Home Screen and look at it there.', 'It’s called Math Path, with an icon of three rising blocks and a plus sign.'],
+    ['count-things', 'Tap <b>Count things</b>, then tap each block. Type the number and tap <b>Check</b>.', 'Each block shows its number, and a right answer moves to the next card.'],
+    ['miss', 'Tap <b>Let me try</b>, pick <b>Count forward</b>, and type a wrong answer three times.', 'First a hint, then the number line, then the answer to type. Nothing sounds or looks harsh.'],
+    ['resume', 'Stop on card 3 with <b>Stop for now</b>. Close the app and open it again.', '<b>Keep going</b> brings you back to card 3.'],
+    ['break', 'Finish five cards.', 'A break idea shows, with a choice to keep going or <b>Stop for today</b>.']
   ]
 };

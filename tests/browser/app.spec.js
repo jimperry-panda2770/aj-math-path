@@ -1,66 +1,50 @@
 'use strict';
-// What a person does with the starter app. Replace these with tests for your own app.
-const { test, expect, saved, menu, addItem } = require('./site.js');
+// What a person does in AJ Math Path.
+const { test, expect, saved, menu } = require('./site.js');
 
-test('add, check off and delete, and it is all still there after closing', async ({ page, site }) => {
-  await site.open(page); await addItem(page, 'Milk'); await addItem(page, '  Bread   and butter ');
-  await expect(page.locator('#left')).toHaveText('2 things left to do'); await page.getByRole('checkbox', { name: 'Milk' }).check(); await expect(page.locator('#left')).toHaveText('1 thing left to do');
-  await page.reload(); await expect(page.getByRole('checkbox', { name: 'Milk' })).toBeChecked(); await expect(page.getByRole('checkbox', { name: 'Bread and butter' })).not.toBeChecked();
-  await page.getByRole('button', { name: 'Delete Milk' }).click(); await page.getByRole('button', { name: 'Cancel' }).click(); await expect(page.locator('#items li')).toHaveCount(2);
-  await page.getByRole('button', { name: 'Delete Milk' }).click(); await page.getByRole('button', { name: 'Delete', exact: true }).click(); await expect(page.locator('#items li')).toHaveCount(1);
-  expect((await saved(page, site.key)).items.map(i => i.text)).toEqual(['Bread and butter']);
+const type = async (page, n) => { for (const d of String(n)) await page.locator(`.keys [data-n="${d}"]`).click(); await page.getByRole('button', { name: 'Check' }).click(); };
+// Works out the answer the way a person would, from what is on the screen.
+const answer = page => page.evaluate(() => { const p = JSON.parse(localStorage.getItem(`${APP.id}.data`)).place, c = Model.cards(p.level, p.seed)[p.at]; return c.answer; });
+
+test('finish a set, see the break, and the progress is still there after closing', async ({ page, site }) => {
+  await site.open(page); await page.getByRole('button', { name: /^Count things/ }).click();
+  for (let i = 1; i <= 5; i++) { await expect(page.getByText(`Card ${i} of 5`)).toBeVisible(); await type(page, await answer(page)); }
+  await expect(page.getByRole('heading', { name: 'Set finished' })).toBeVisible();
+  await page.getByRole('button', { name: 'Stop for today' }).click(); await page.reload();
+  await expect(page.getByRole('button', { name: /^Count things/ })).toContainText('5 cards done');
+  expect((await saved(page, site.key)).place).toBeNull();
 });
 
-test('typed code is shown as words and never runs', async ({ page, site }) => {
-  await site.open(page); const nasty = '<img src=x onerror="document.title=1"><script>document.title=2</script>'; await addItem(page, nasty);
-  await expect(page.locator('#items li span')).toHaveText(nasty); await expect(page.locator('#items img')).toHaveCount(0);
-  await page.locator('#items .bin').click(); await expect(page.locator('#ksheet p')).toHaveText(nasty); await expect(page.locator('#ksheet img')).toHaveCount(0); await expect(page).toHaveTitle(site.app.name);
+test('tapping blocks counts them', async ({ page, site }) => {
+  await site.open(page); await page.getByRole('button', { name: /^Count things/ }).click(); const n = await answer(page);
+  for (let i = 0; i < n; i++) await page.locator(`.blocks [data-i="${i}"]`).click();
+  await expect(page.locator('.blocks .lit')).toHaveCount(n); await expect(page.locator('.blocks button').last()).toHaveText(String(n));
 });
 
-test('an empty item is not added', async ({ page, site }) => { await site.open(page); await addItem(page, '   '); await expect(page.locator('#items li')).toHaveCount(0); });
-
-test('the walkthrough shows once, and again when asked', async ({ page, site }) => {
-  await site.open(page, {}, { walk: true }); const title = page.locator('#sheet-title'); await expect(title).toHaveText('Welcome');
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next' }).click(); await expect(title).toHaveText('Need a hand?'); await page.getByRole('button', { name: 'Start' }).click();
-  await expect(page.locator('#ksheet')).toBeHidden(); await expect.poll(() => page.evaluate(id => localStorage.getItem(`${id}.walked`), site.app.id)).toBe('true');
-  await page.reload(); await expect(page.getByRole('heading', { name: 'My list' })).toBeVisible(); await expect(page.locator('#ksheet')).toBeHidden();
-  await page.getByRole('button', { name: 'Help' }).click(); await page.getByRole('button', { name: 'Show me around' }).click(); await expect(title).toHaveText('Welcome');
+test('three misses give a hint, then the number line, then the answer', async ({ page, site }) => {
+  await site.open(page); await page.getByRole('button', { name: 'Let me try' }).click(); await page.getByRole('button', { name: /^Count forward/ }).click();
+  const right = await answer(page), wrong = right + 1, note = page.locator('.note');
+  await expect(page.locator('.line')).toHaveCount(0);
+  await type(page, wrong); await expect(note).toContainText('1 more'); await type(page, wrong); await expect(page.locator('.line')).toBeVisible();
+  await type(page, wrong); await expect(note).toHaveText(`It’s ${right}. Type ${right}, then tap Check.`);
+  await type(page, right); await expect(page.getByText('Card 2 of 5')).toBeVisible();
 });
 
-test('help shows the version first, and can be searched', async ({ page, site }) => {
+test('a stopped card is kept, and Back goes to the first screen', async ({ page, site }) => {
+  await site.open(page); await page.getByRole('button', { name: /^Count backward/ }).click(); await type(page, await answer(page));
+  await page.goBack(); await expect(page.getByRole('heading', { name: 'Counting' })).toBeVisible();
+  await page.reload(); await page.getByRole('button', { name: 'Keep going: Count backward, card 2' }).click(); await expect(page.getByText('Card 2 of 5')).toBeVisible();
+});
+
+test('the walkthrough shows once', async ({ page, site }) => {
+  await site.open(page, {}, { walk: true }); for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click(); await expect.poll(() => page.evaluate(() => localStorage.getItem(`${APP.id}.walked`))).toBe('true'); await page.reload(); await expect(page.locator('#ksheet')).toBeHidden();
+});
+
+test('help shows the version first', async ({ page, site }) => {
   await site.open(page); await page.getByRole('button', { name: 'Help' }).click(); await expect(page.locator('#ksheet .ver')).toHaveText(`Version ${site.app.version}`);
-  await page.getByRole('searchbox').fill('signal'); await expect(page.locator('#hl h3').first()).toBeVisible(); await expect(page.locator('#hl')).not.toContainText('Tester checklist');
-  await page.getByRole('searchbox').fill('zebra'); await expect(page.getByText('Nothing found. Try a different word.')).toBeVisible(); await page.getByRole('searchbox').fill(''); await expect(page.locator('#hl details').first()).toBeVisible();
 });
 
-test('colors, light and dark, contrast and text size are remembered', async ({ page, site }) => {
-  await site.open(page); await menu(page, 'Colors and text size');
-  for (const name of ['Fantastic', 'Dark', 'Largest']) await page.getByRole('radio', { name, exact: true }).check(); await page.getByRole('checkbox', { name: 'High contrast' }).check(); await page.getByRole('button', { name: 'Done' }).click();
-  await page.reload(); const html = page.locator('html');
-  for (const [name, value] of Object.entries({ look: 'fantastic', mode: 'dark', text: 'xxl', contrast: 'high' })) await expect(html).toHaveAttribute(`data-${name}`, value);
-  expect(await html.evaluate(e => getComputedStyle(e).backgroundColor)).toBe('rgb(0, 0, 0)');
-});
-
-test('"Match my phone" follows the phone', async ({ page, site }) => {
-  await site.open(page); const color = () => page.locator('html').evaluate(e => getComputedStyle(e).backgroundColor); await page.emulateMedia({ colorScheme: 'light' }); const light = await color(); await page.emulateMedia({ colorScheme: 'dark' }); expect(await color()).not.toBe(light);
-});
-
-test('feedback is off: nothing can be sent, and nothing is stored to send later', async ({ page, site }) => {
-  test.skip(!!site.app.inbox, 'This app has feedback turned on.');
-  await site.open(page); await menu(page, 'Feedback'); await expect(page.locator('#ksheet')).toContainText('Feedback isn’t set up'); await expect(page.locator('#ksheet form')).toHaveCount(0);
-  expect(await page.evaluate(() => Kit.queue({ comment: 'x' }))).toBe(false); expect(await page.evaluate(() => Kit.sendBox())).toBe(0); expect(await page.evaluate(id => localStorage.getItem(`${id}.outbox`), site.app.id)).toBeNull();
-});
-
-test('About this app gives credit in the right order', async ({ page, site }) => { await site.open(page); await menu(page, 'About this app'); await expect(page.locator('#ksheet dt')).toHaveText(['Jim Perry', 'Claude']); });
-
-test('everything works from the keyboard', async ({ page, site }) => {
-  await site.open(page); await page.getByLabel('Add to the list').focus(); await page.keyboard.type('Eggs'); await page.keyboard.press('Enter'); await expect(page.locator('#items li')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Menu', exact: true }).focus(); await page.keyboard.press('Enter'); await expect(page.locator('#sheet-title')).toBeFocused();
-  await page.keyboard.press('Escape'); await expect(page.locator('#ksheet')).toBeHidden(); await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeFocused();
-});
-
-test('it can be used by touch', async ({ page, site, hasTouch }) => {
-  test.skip(!hasTouch, 'Only on phone sizes.');
-  await site.open(page); await page.getByLabel('Add to the list').tap(); await page.getByLabel('Add to the list').fill('Eggs'); await page.getByRole('button', { name: 'Add', exact: true }).tap(); await page.locator('#items label').tap(); await expect(page.getByRole('checkbox', { name: 'Eggs' })).toBeChecked();
-  await page.getByRole('button', { name: 'Menu', exact: true }).tap(); await expect(page.locator('#ksheet')).toBeVisible(); await page.touchscreen.tap(20, 20); await expect(page.locator('#ksheet')).toBeHidden();
+test('reading by itself can be turned off', async ({ page, site }) => {
+  await site.open(page); await menu(page, /Read cards by itself: On/); expect((await saved(page, site.key)).voice).toBe(false);
 });

@@ -1,53 +1,77 @@
 'use strict';
-/* What THIS app saves. Replace it with your own app's information.
-   Raise "schema" every time the saved shape changes, and add a step to "migrations". Never edit an old step.
-
-   The example is a simple list. Shapes 1 and 2 were never published. They are here as worked examples
-   of upgrades, and the tests use them to prove that older information survives. */
+/* What the app remembers, and the rules that make counting cards. No screen code in here.
+   Raise "schema" every time the saved shape changes, and add a step to "migrations". Never edit an old step. */
 self.Model = (() => {
-  const SCHEMA = 3, MOST = 2000, LONGEST = 200;
+  const SCHEMA = 1, SET = 5;
+  const LEVELS = [
+    { id: 1, name: 'Count things', about: 'Up to 10' },
+    { id: 2, name: 'Count forward', about: 'Up to 20' },
+    { id: 3, name: 'Count backward', about: 'From 20 or less' },
+    { id: 4, name: 'Start anywhere', about: 'Forward or back' },
+    { id: 5, name: 'Skip count', about: 'By 2s, 5s and 10s' }
+  ];
   const isObject = x => !!x && typeof x === 'object' && !Array.isArray(x);
-  const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
+  const isCount = (x, most = 1e6) => Number.isInteger(x) && x >= 0 && x <= most;
 
-  const clean = text => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, LONGEST);
-
-  function sameCount(before, after) {
-    if (before.length !== after.length) throw new Error(`Started with ${before.length} items and ended with ${after.length}.`);
-    return after;
+  // The same seed always gives the same numbers, so a set can be picked up exactly where it was left.
+  function picker(seed) {
+    let a = seed >>> 0;
+    return (low, high) => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return low + (((t ^ (t >>> 14)) >>> 0) % (high - low + 1));
+    };
   }
 
+  // A card is: the kind, the numbers shown (null is the blank), the answer, and the step between numbers.
+  function card(level, pick) {
+    if (level === 1) { const n = pick(1, 10); return { kind: 'things', answer: n }; }
+    let step = 1;
+    if (level === 3) step = -1;
+    if (level === 4) step = pick(0, 1) ? 1 : -1;
+    if (level === 5) step = [2, 5, 10][pick(0, 2)];
+    let start;
+    if (level === 5) start = step * pick(0, 7);
+    else start = step > 0 ? pick(1, 17) : pick(4, 20);
+    const row = [0, 1, 2, 3].map(i => start + step * i);
+    const blank = level === 4 ? pick(1, 3) : 3;
+    const answer = row[blank];
+    row[blank] = null;
+    return { kind: 'row', row, step, answer };
+  }
+
+  // Five different cards for one set.
+  function cards(level, seed) {
+    const pick = picker(seed), list = [], seen = new Set();
+    while (list.length < SET) {
+      const next = card(level, pick), key = JSON.stringify(next);
+      if (!seen.has(key)) { seen.add(key); list.push(next); }
+    }
+    return list;
+  }
+
+  const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+  const fresh = () => ({ schema: SCHEMA, mode: 'guide', voice: true, done: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }, place: null });
+
   return {
-    id: APP.id, schema: SCHEMA, LONGEST, MOST, clean,
-    fresh: () => ({ schema: SCHEMA, items: [] }),
-    schemaOf: value => (Array.isArray(value) ? 1 : value?.schema),
+    id: APP.id, schema: SCHEMA, SET, LEVELS, cards, newSeed, fresh,
+    schemaOf: value => value?.schema,
+    migrations: {},
 
-    // Each step receives a copy of the older shape and returns the next one. If a step throws, the original is kept.
-    migrations: {
-      // 1 was a plain list of words: ["Milk", "Bread"]
-      2: old => ({ schema: 2, items: sameCount(old, old.map(text => ({ text: String(text), done: false }))) }),
-      // 2 had no ids and no dates: { schema: 2, items: [{ text, done }] }
-      3: old => ({ schema: 3, items: sameCount(old.items, old.items.map(i => ({ id: newId(), text: i.text, done: i.done === true, made: null }))) })
-    },
-
-    /* Checks everything, and builds a new clean object with only the parts we know.
-       It throws when something is wrong. It never drops an item quietly. */
+    /* Checks everything, and builds a new clean object with only the parts we know. It throws when something is wrong. */
     tidy(value) {
-      if (!isObject(value) || value.schema !== SCHEMA || !Array.isArray(value.items)) throw new Error('This is not a list from this app.');
-      if (value.items.length > MOST) throw new Error('There are too many items.');
-      const seen = new Set();
-      return {
-        schema: SCHEMA,
-        items: value.items.map(i => {
-          if (!isObject(i) || typeof i.id !== 'string' || !/^[\w-]{1,64}$/.test(i.id) || seen.has(i.id)) throw new Error('An item has a missing or repeated id.');
-          if (typeof i.text !== 'string' || !i.text.trim()) throw new Error('An item has no words.');
-          if (typeof i.done !== 'boolean') throw new Error('An item is neither done nor not done.');
-          if (i.made !== null && !Number.isFinite(i.made)) throw new Error('An item has an unusable date.');
-          seen.add(i.id);
-          return { id: i.id, text: i.text, done: i.done, made: i.made };
-        })
-      };
-    },
-
-    newItem: (text, made = Date.now()) => ({ id: newId(), text: clean(text), done: false, made })
+      const wrong = () => { throw new Error('This is not progress from this app.'); };
+      if (!isObject(value) || value.schema !== SCHEMA || !['guide', 'try'].includes(value.mode) || typeof value.voice !== 'boolean' || !isObject(value.done)) wrong();
+      const done = {};
+      for (const { id } of LEVELS) { if (!isCount(value.done[id])) wrong(); done[id] = value.done[id]; }
+      let place = null;
+      if (value.place !== null) {
+        const p = value.place;
+        if (!isObject(p) || !LEVELS.some(l => l.id === p.level) || !isCount(p.seed, 0xFFFFFFFF) || !isCount(p.at, SET - 1)) wrong();
+        place = { level: p.level, seed: p.seed, at: p.at };
+      }
+      return { schema: SCHEMA, mode: value.mode, voice: value.voice, done, place };
+    }
   };
 })();

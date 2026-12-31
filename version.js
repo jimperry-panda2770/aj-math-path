@@ -37,7 +37,8 @@ self.APP = {
 
   notes: [
     { version: '1.0.0', date: 'December 31, 2026', main: 'The first version of AJ Math Path.', items: [
-      'The app has its own name and icon.'
+      'Five kinds of counting practice, with Guide me and Let me try.',
+      'A break idea after every five cards, and your place is kept.'
     ] }
   ]
 };
