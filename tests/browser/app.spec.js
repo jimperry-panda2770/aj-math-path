@@ -24,8 +24,8 @@ test('tapping blocks counts them', async ({ page, site }) => {
 test('three misses give a hint, then the number line, then the answer', async ({ page, site }) => {
   await site.open(page); await page.getByRole('button', { name: 'Let me try' }).click(); await page.getByRole('button', { name: /^Count forward/ }).click();
   const right = await answer(page), wrong = right + 1, note = page.locator('.note');
-  await expect(page.locator('.line')).toHaveCount(0);
-  await type(page, wrong); await expect(note).toContainText('1 more'); await type(page, wrong); await expect(page.locator('.line')).toBeVisible();
+  await expect(page.locator('.numline')).toHaveCount(0);
+  await type(page, wrong); await expect(note).toContainText('1 more'); await type(page, wrong); await expect(page.locator('.numline')).toBeVisible();
   await type(page, wrong); await expect(note).toHaveText(`It’s ${right}. Type ${right}, then tap Check.`);
   await type(page, right); await expect(page.getByText('Card 2 of 5')).toBeVisible();
 });
@@ -47,4 +47,10 @@ test('help shows the version first', async ({ page, site }) => {
 
 test('reading by itself can be turned off', async ({ page, site }) => {
   await site.open(page); await menu(page, /Read cards by itself: On/); expect((await saved(page, site.key)).voice).toBe(false);
+});
+
+test('when an answer can’t be saved, the warning is not covered by praise', async ({ page, site }) => {
+  await site.open(page); await page.getByRole('button', { name: /^Count forward/ }).click(); await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); }; });
+  const answer = await page.evaluate(k => { const { place } = JSON.parse(localStorage.getItem(k)); return Model.cards(place.level, place.seed)[place.at].answer; }, site.key);
+  for (const digit of String(answer)) await page.locator(`[data-do="key"][data-n="${digit}"]`).click(); await page.getByRole('button', { name: 'Check' }).click(); await expect(page.locator('#ktoast')).toContainText('wouldn’t save');
 });

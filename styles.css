@@ -63,15 +63,15 @@ main .btn.main { background: var(--acc); color: var(--accI); }
 .blocks { display: grid; grid-template-columns: repeat(5, minmax(0, 3.4rem)); justify-content: center; gap: .4rem; }
 .blocks button { aspect-ratio: 1; min-height: 44px; border: 2px solid var(--edge); border-radius: 10px; background: var(--card); font-size: 1.4rem; font-weight: 700; }
 .blocks .lit { background: var(--acc); color: var(--accI); }
-.line { display: flex; justify-content: space-between; margin: 0; padding: .3rem 0 0; list-style: none; border-top: 3px solid var(--edge); }
-.line li { padding: .2rem .6rem; border: 2px solid transparent; border-radius: 999px; font-weight: 700; }
-.line .lit { background: var(--acc); color: var(--accI); transition: background .4s, color .4s; }
+.numline { display: flex; justify-content: space-between; margin: 0; padding: .3rem 0 0; list-style: none; border-top: 3px solid var(--edge); }
+.numline li { padding: .2rem .6rem; border: 2px solid transparent; border-radius: 999px; font-weight: 700; }
+.numline .lit { background: var(--acc); color: var(--accI); transition: background .4s, color .4s; }
 .note { min-height: 1.4em; text-align: center; }
 .answer { display: block; min-height: 3rem; font-size: 2rem; font-weight: 700; text-align: center; border-bottom: 3px solid var(--acc); }
 .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
 .keys button { min-height: 3.2rem; border: 2px solid var(--edge); border-radius: 12px; background: var(--card); font-size: 1.4rem; font-weight: 700; }
 .keys .go { border-color: var(--acc); background: var(--acc); color: var(--accI); }
-@media (prefers-reduced-motion: reduce) { .line .lit { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .numline .lit { transition: none; } }
 
 /* The swatch for each theme tile */
 .sw-indigo i { background: linear-gradient(90deg, #272b63 50%, #ef8a2e 0); }

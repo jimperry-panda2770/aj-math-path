@@ -6,7 +6,7 @@ test('feedback sends only what the form says', async ({ page, site }) => {
   const got = await withInbox(site); await site.open(page); await menu(page, 'Feedback'); await expect(page.locator('#fb .seg span')).toHaveText(['Idea', 'Problem', 'Question', 'Comment']);
   await page.getByRole('button', { name: 'Send', exact: true }).click(); await expect(page.locator('#fb .err')).toHaveText('Tap a star or write a comment.'); expect(got).toEqual([]);
   await page.getByRole('radio', { name: '4 stars: Good' }).check(); await page.getByRole('radio', { name: 'Comment', exact: true }).check(); await page.getByRole('textbox', { name: 'Comment' }).fill('I like it'); await page.getByRole('button', { name: 'Send', exact: true }).click(); await expect(page.locator('dialog.working')).toContainText('Sent. Thank you!');
-  expect(got).toHaveLength(1); expect(Object.keys(got[0]).sort()).toEqual(['admin', 'app', 'comment', 'details', 'id', 'kind', 'phone', 'stars', 'version']); expect(got[0]).toMatchObject({ app: site.app.id, version: site.app.version, stars: 4, kind: 'Comment', comment: 'I like it', details: 'Screen: My list', admin: false }); expect(got[0].phone).not.toBe(got[0].id);
+  expect(got).toHaveLength(1); expect(Object.keys(got[0]).sort()).toEqual(['admin', 'app', 'comment', 'details', 'id', 'kind', 'phone', 'stars', 'version']); expect(got[0]).toMatchObject({ app: site.app.id, version: site.app.version, stars: 4, kind: 'Comment', comment: 'I like it', details: 'Screen: Home', admin: false }); expect(got[0].phone).not.toBe(got[0].id);
 });
 
 test('the screen name is left out when the box is unticked', async ({ page, site }) => {
@@ -58,7 +58,7 @@ test('a reported issue is sent once feedback is on', async ({ page, site }) => {
 });
 
 test('the app works without the optional parts', async ({ page, site }) => {
-  for (const name of ['checks', 'beta', 'theme', 'qrcode']) site.edit('index.html', `<script src="${name}.js"></script>\n`, ''); await site.open(page); await expect(page.locator('#items')).toBeAttached(); await page.getByRole('button', { name: 'Menu', exact: true }).click(); await expect(page.locator('#ksheet .line').first()).toHaveText('Colors and text size'); await expect(page.locator('#ksheet')).not.toContainText('Tester');
+  for (const name of ['checks', 'beta', 'theme', 'qrcode']) site.edit('index.html', `<script src="${name}.js"></script>\n`, ''); await site.open(page); await expect(page.locator('.levels')).toBeAttached(); await page.getByRole('button', { name: 'Menu', exact: true }).click(); await expect(page.locator('#ksheet .line').first()).toHaveText('Colors and text size'); await expect(page.locator('#ksheet')).not.toContainText('Tester');
 });
 
 /* ---------- Settings: how apps differ without changing the kit ---------- */

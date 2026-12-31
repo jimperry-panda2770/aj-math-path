@@ -60,7 +60,7 @@
   function line(card) {
     const all = card.row.map(n => n ?? card.answer), points = card.step > 0 ? all : [...all].reverse();
     const lit = shown > 0 ? all.slice(0, shown) : [];
-    return `<ol class="line" aria-label="Number line">${points.map(n => `<li class="${lit.includes(n) ? 'lit' : ''}">${n === card.answer && !lit.includes(n) ? '?' : n}</li>`).join('')}</ol>`;
+    return `<ol class="numline" aria-label="Number line">${points.map(n => `<li class="${lit.includes(n) ? 'lit' : ''}">${n === card.answer && !lit.includes(n) ? '?' : n}</li>`).join('')}</ol>`;
   }
 
   function drawCard() {
@@ -107,7 +107,7 @@
     if (!typed) { say('Type a number first.'); return; }
     if (Number(typed) !== card.answer) { misses++; typed = ''; redraw('[data-do="checkit"]'); aloud($('.note').textContent); return; }
     const { level, seed, at } = state.place; lastLevel = level; state.done[level]++;
-    if (at + 1 < Model.SET) { state.place = { level, seed, at: at + 1 }; save(); toast('Yes, that’s it.'); startCard(); }
+    if (at + 1 < Model.SET) { state.place = { level, seed, at: at + 1 }; if (save()) toast('Yes, that’s it.'); startCard(); }
     else { state.place = null; save(); setsNow++; drawRest(); }
   };
 
@@ -162,7 +162,7 @@
   /* ---------- Menu ---------- */
   ACTIONS.menu = () => { open('Menu', `<div class="menu">${self.Beta?.menu() ?? ''}${APP.looks ? row('look', 'Colors and text size', 'look') : ''}${state ? row('aloud', `Read cards by itself: ${state.voice ? 'On' : 'Off'}`, 'voice') : ''}${row('save', 'Backup', 'backups')}${row('talk', 'Feedback', 'feedback')}${voting ? Vote.mark(row('talk', 'Vote on ideas', 'vote')) : ''}${APP.share ? row('share', 'Share', 'share') : ''}${row('phone', 'Put it on your phone', 'install')}${row('news', 'What’s new', 'news')}${APP.more ? row('apps', 'More of our apps', 'apps') : ''}${row('lock', 'Privacy', 'privacy')}${row('info', 'About this app', 'credits')}</div>`); allSafe(); };
 
-  ACTIONS.voice = () => { state.voice = !state.voice; save(); if (!state.voice) Kit.hush(); close(); toast(state.voice ? 'Cards are read by themselves.' : 'Cards are no longer read by themselves.'); };
+  ACTIONS.voice = () => { state.voice = !state.voice; const kept = save(); if (!state.voice) Kit.hush(); close(); if (kept) toast(state.voice ? 'Cards are read by themselves.' : 'Cards are no longer read by themselves.'); };
 
   ACTIONS.privacy = () => { open('Privacy', `<p>Your progress, settings and earlier copies stay on this device. There is no account, no advertising and no tracking.</p><p>${APP.inbox ? 'If you send feedback, it includes your stars, your comment, the app’s version and, if you leave the box checked, the screen you were on. A picture of the screen goes only if you tick its box, with your words covered. Feedback never includes your answers, a name or an email.' + (APP.lastingNumber === false ? '' : ' A random number shows which messages came from the same device.') + (voting ? ` ${Vote.privacy}` : '') : 'Nothing you enter is sent anywhere.'}</p><p>Like any website, the company that hosts the app’s files can see that a device asked for them.</p><p>Clearing the browser’s data erases your progress, so save a backup file now and then.</p>`); allSafe(); };
 
