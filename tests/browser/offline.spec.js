@@ -18,10 +18,10 @@ test('without a signal it opens, reloads, saves and shows every screen', async (
 });
 
 test('a backup can be made and brought back without a signal', async ({ page, context, site }) => {
-  await site.open(page, { [site.key]: samples[3] }); await site.ready(page); await context.setOffline(true); await page.reload(); await menu(page, 'Backup');
+  await site.open(page, { [site.key]: samples[4] }); await site.ready(page); await context.setOffline(true); await page.reload(); await menu(page, 'Backup');
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save a backup file' }).click()]); const text = fs.readFileSync(await file.path());
-  await answerCard(page); expect(await saved(page, site.key)).not.toEqual(JSON.parse(samples[3])); await menu(page, 'Backup'); await page.locator('#pick').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: text }); await page.getByRole('button', { name: 'Bring it back' }).click();
-  await expect(page.locator('[data-do="resume"]')).toContainText('card 4'); expect(await saved(page, site.key)).toEqual(JSON.parse(samples[3]));
+  await answerCard(page); expect(await saved(page, site.key)).not.toEqual(JSON.parse(samples[4])); await menu(page, 'Backup'); await page.locator('#pick').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: text }); await page.getByRole('button', { name: 'Bring it back' }).click();
+  await expect(page.locator('[data-do="resume"]')).toContainText('card 4'); expect(await saved(page, site.key)).toEqual(JSON.parse(samples[4]));
 });
 
 test('Chromium says the app can be installed', async ({ page, context, site }) => {

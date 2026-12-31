@@ -12,8 +12,8 @@
   const when = at => new Date(at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
   const BREAKS = ['Take a sip of water.', 'Stretch your arms and shoulders.', 'Rest your eyes. Look at something far away.', 'Take three slow breaths.'];
   // These are for this visit only, and are never saved.
-  const topicOf = level => (level > 10 ? 'sub' : level > 5 ? 'add' : 'count');
-  const TOPICS = { count: 'Counting', add: 'Adding', sub: 'Subtracting' };
+  const topicOf = level => (level > 15 ? 'coins' : level > 10 ? 'sub' : level > 5 ? 'add' : 'count');
+  const TOPICS = { count: 'Counting', add: 'Adding', sub: 'Subtracting', coins: 'Coins' };
   let topic = topicOf(state?.place?.level), col = 0, told = '';
   let screen = 'home', deck = [], typed = '', misses = 0, shown = 0, counted = 0, setsNow = 0;
 
@@ -58,8 +58,28 @@
     return step && step.borrow ? `${step.parts[0] - 10} take away ${step.parts[1]} is not enough. Borrow a ten: now it’s ${step.parts[0]}.` : '';
   };
 
+  /* Drawn coins, at their true sizes next to each other. Only the penny is copper, and only the dime and quarter have ridged edges. */
+  const LOOKS = {
+    penny: { size: 79, fill: '#b87333', says: 'A small copper coin with a smooth edge', hint: 'It’s the only copper-colored coin.' },
+    nickel: { size: 87, fill: '#c3c8cd', says: 'A medium silver coin with a smooth edge', hint: 'It’s silver and thick, with a smooth edge.' },
+    dime: { size: 74, fill: '#d3d7dc', says: 'The smallest coin, silver with a ridged edge', hint: 'It’s the smallest coin, with a ridged edge.' },
+    quarter: { size: 100, fill: '#d3d7dc', says: 'The largest coin, silver with a ridged edge', hint: 'It’s the biggest coin, with a ridged edge.' }
+  };
+  const coinName = id => Model.COINS.find(c => c.id === id).name.toLowerCase();
+  const worth = id => { const n = Model.COINS.find(c => c.id === id).cents; return `${n} ${n === 1 ? 'cent' : 'cents'}`; };
+  function coin(id, small = false) {
+    const look = LOOKS[id], size = Math.round(look.size * (small ? 0.6 : 1)), ridged = id === 'dime' || id === 'quarter';
+    return `<svg class="coin" width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="${look.fill}" stroke="#4a4d55" stroke-width="3"/>${ridged ? '<circle cx="50" cy="50" r="45" fill="none" stroke="#4a4d55" stroke-width="6" stroke-dasharray="2 3"/>' : ''}<circle cx="50" cy="50" r="36" fill="none" stroke="#4a4d55" stroke-width="1.5"/></svg>`;
+  }
+  const chart = () => `<ul class="coinchart">${Model.COINS.map(c => `<li>${coin(c.id, true)}<b>${c.name}</b><span>${worth(c.id)}</span></li>`).join('')}</ul>`;
+  function coinCard(card, helping) {
+    if (card.ask === 'find') return `<div class="choices coins">${card.order.map(id => `<button type="button" data-do="pick" data-coin="${id}" aria-label="${LOOKS[id].says}">${coin(id)}</button>`).join('')}</div>${helping ? chart() : ''}`;
+    return `<p class="shown" role="img" aria-label="${LOOKS[card.coin].says}">${coin(card.coin)}</p>${helping ? chart() : ''}${card.ask === 'name' ? `<div class="choices">${card.order.map(id => `<button class="btn" type="button" data-do="pick" data-coin="${id}">${Model.COINS.find(c => c.id === id).name}</button>`).join('')}</div>` : ''}`;
+  }
+
   // The words for a card.
   function question(card) {
+    if (card.kind === 'coin') return card.ask === 'find' ? `Tap the ${coinName(card.coin)}.` : card.ask === 'name' ? 'What is this coin called?' : 'How many cents is this coin worth?';
     if (card.kind === 'sub') {
       const step = card.steps[col], [from, less] = step.parts;
       return `${card.a} take away ${card.b}. ${step.col === 'all' ? 'How many are left?' : `Take away the ${step.col}: ${from} take away ${less}.`}`;
@@ -72,7 +92,7 @@
     const way = card.step > 0 ? `Count forward by ${card.step}` : 'Count backward by 1';
     return `${way}. What number is missing?`;
   }
-  const hintFor = card => card.kind === 'things' ? 'Tap the blocks one at a time. The last number you hear is how many.' : `Each number is ${Math.abs(card.step)} ${card.step > 0 ? 'more' : 'less'} than the one before it.`;
+  const hintFor = card => card.kind === 'coin' ? LOOKS[card.coin].hint : card.kind === 'things' ? 'Tap the blocks one at a time. The last number you hear is how many.' : `Each number is ${Math.abs(card.step)} ${card.step > 0 ? 'more' : 'less'} than the one before it.`;
 
   /* What is being typed shows in the sum as it goes, dashed until it's checked. The first digit appears in the answer.
      When a second one is typed in a column that carries on, the first slides up to the next column. */
@@ -146,18 +166,21 @@
     const card = deck[state.place.at], level = Model.LEVELS[state.place.level - 1], guide = state.mode === 'guide';
     const helping = guide || shown > 0 || misses >= 2, reveal = misses >= 3;
     const step = card.steps ? card.steps[col] : null, answer = step ? step.total : card.answer;
-    const picture = step
+    const tapping = card.kind === 'coin' && card.ask !== 'value'; // answered by tapping, not typing
+    const picture = card.kind === 'coin'
+      ? coinCard(card, helping)
+      : step
       ? `${paper(card)}${groups(step, card.kind)}${helping ? hops(step) : ''}`
       : card.kind === 'things'
       ? `<div class="blocks">${Array.from({ length: card.answer }, (_, i) => `<button type="button" data-do="count" data-i="${i}" class="${i < counted ? 'lit' : ''}" aria-label="Block">${i < counted ? i + 1 : ''}</button>`).join('')}</div>`
       : `<p class="row">${card.row.map(n => `<span>${n ?? (typed || '?')}</span>`).join('')}</p>${helping ? line(card) : ''}`;
     const hint = !step ? hintFor(card) : card.kind === 'sub' ? `Start at ${step.parts[0]} and count back ${step.parts[1]}.` : `Start at ${step.parts[0]} and count on ${step.total - step.parts[0]} more.`;
-    const note = reveal ? `It’s ${answer}. Type ${answer}, then tap Check.` : misses === 2 ? (card.kind === 'things' ? 'Not yet. Count the blocks together.' : 'Not yet. Tap Show me and follow the number line.') : misses === 1 ? `Not yet. ${hint}` : told || (guide ? hint : '');
+    const note = reveal ? (tapping ? `It’s the ${coinName(card.coin)}. Tap it to go on.` : `It’s ${answer}. Type ${answer}, then tap Check.`) : misses === 2 ? (card.kind === 'coin' ? 'Not yet. Look at the four coins.' : card.kind === 'things' ? 'Not yet. Count the blocks together.' : 'Not yet. Tap Show me and follow the number line.') : misses === 1 ? `Not yet. ${hint}` : told || (guide ? hint : '');
     main.innerHTML = `${header()}<main id="main" class="card">${title(level.name)}
       <p class="soft">Card ${state.place.at + 1} of ${Model.SET}</p><p>${question(card)}</p>${picture}
       <p class="note" role="status">${note}</p>
-      <output class="answer ${step ? 'sr' : ''}" aria-label="Your answer">${typed || '&nbsp;'}</output>
-      <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-do="key" data-n="${n}">${n}</button>`).join('')}<button type="button" data-do="erase1">Erase</button><button type="button" data-do="key" data-n="0">0</button><button type="button" class="go" data-do="checkit">Check</button></div>
+      ${tapping ? '' : `<output class="answer ${step ? 'sr' : ''}" aria-label="Your answer">${typed || '&nbsp;'}</output>
+      <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-do="key" data-n="${n}">${n}</button>`).join('')}<button type="button" data-do="erase1">Erase</button><button type="button" data-do="key" data-n="0">0</button><button type="button" class="go" data-do="checkit">Check</button></div>`}
       <div class="pair">${card.kind === 'things' ? button('countone', 'Count with me') : button('showme', 'Show me')}${button('home', 'Stop for now')}</div></main>`;
   }
 
@@ -183,6 +206,7 @@
   ACTIONS.countone = () => { const card = deck[state.place.at]; counted = counted >= card.answer ? 1 : counted + 1; redraw('[data-do="countone"]'); aloud(String(counted)); };
   ACTIONS.showme = () => {
     const card = deck[state.place.at];
+    if (card.kind === 'coin') { shown = 1; redraw('[data-do="showme"]'); aloud(Model.COINS.map(c => `${c.name}, ${worth(c.id)}`).join('. ')); return; }
     if (card.steps) {
       const step = card.steps[col], from = step.parts[0], way = step.total < from ? -1 : 1;
       shown = shown > Math.abs(step.total - from) ? 1 : shown + 1; redraw('[data-do="showme"]'); aloud(String(from + way * (shown - 1))); return;
@@ -195,17 +219,23 @@
     const card = deck[state.place.at];
     if (!typed) { say('Type a number first.'); return; }
     const step = card.steps ? card.steps[col] : null;
-    if (Number(typed) !== (step ? step.total : card.answer)) { misses++; typed = ''; redraw('[data-do="checkit"]'); aloud($('.note').textContent); return; }
+    if (Number(typed) !== (step ? step.total : card.answer)) { miss('[data-do="checkit"]'); return; }
     if (step && col < card.steps.length - 1) {
       const carry = card.kind === 'add' ? Math.floor(step.total / 10) : 0;
       told = carry ? `${step.total}. Write ${step.total % 10}, and carry ${carry} to the ${card.steps[col + 1].col}.` : `${step.total}. Write ${step.total}.`;
       col++; typed = ''; misses = 0; shown = 0;
       const next = borrowed(card); told = `${told} ${next}`.trim(); redraw('[data-do="checkit"]'); aloud(`${told} ${question(card)}`); return;
     }
-    const { level, seed, at } = state.place; lastLevel = level; state.done[level]++;
-    if (at + 1 < Model.SET) { state.place = { level, seed, at: at + 1 }; if (save()) toast(!step ? 'Yes, that’s it.' : card.kind === 'sub' ? `Yes, ${card.a} take away ${card.b} leaves ${card.answer}.` : `Yes, ${card.a} plus ${card.b} makes ${card.answer}.`); startCard(); }
-    else { state.place = null; save(); setsNow++; drawRest(); }
+    finish(card);
   };
+  const miss = keep => { misses++; typed = ''; redraw(keep); aloud($('.note').textContent); };
+  ACTIONS.pick = b => { const card = deck[state.place.at]; if (b.dataset.coin !== card.coin) miss(`[data-coin="${b.dataset.coin}"]`); else finish(card); };
+  // The card is answered: count it, then go to the next one or to the break.
+  function finish(card) {
+    const { level, seed, at } = state.place; lastLevel = level; state.done[level]++;
+    if (at + 1 < Model.SET) { state.place = { level, seed, at: at + 1 }; if (save()) toast(card.kind === 'coin' ? `Yes, that’s a ${coinName(card.coin)}. It’s worth ${worth(card.coin)}.` : !card.steps ? 'Yes, that’s it.' : card.kind === 'sub' ? `Yes, ${card.a} take away ${card.b} leaves ${card.answer}.` : `Yes, ${card.a} plus ${card.b} makes ${card.answer}.`); startCard(); }
+    else { state.place = null; save(); setsNow++; drawRest(); }
+  }
 
   /* ---------- When saved information can't be used ---------- */
   // The original is still on the device, and saving is off, so nothing here can harm it.
@@ -267,6 +297,7 @@
     ['Counting practice', ['Choose <b>Counting</b>. Then choose <b>Guide me</b> to see help first, or <b>Let me try</b> to work on your own. Then pick a kind of counting.', 'Type with the big number buttons and tap <b>Check</b>. <b>Show me</b> and <b>Count with me</b> go one step for each tap.']],
     ['Adding', ['Choose <b>Adding</b> on the first screen. Bigger numbers are added one column at a time, starting on the right.', 'When a column makes ten or more, the app carries the 1 for you to see.']],
     ['Subtracting', ['Choose <b>Subtracting</b> on the first screen. What’s left is called the difference.', 'When the top number is too small, the app borrows a ten and shows where it came from.']],
+    ['Coins', ['Choose <b>Coins</b> on the first screen. <b>Show me</b> puts all four coins side by side with their names and worth.', 'The coins are drawings at their true sizes next to each other. Practice with real coins too.']],
     ['Breaks and stopping', ['A set is five cards. A short break idea follows each set.', 'Tap <b>Stop for now</b> at any time. <b>Keep going</b> on the first screen brings you back to your card.']],
     ['Keep your progress safe', ['Your progress is only on this device. Tap <b>Menu</b>, then <b>Backup</b>, to save a backup file.']],
     ['Use it without a signal', ['After you’ve opened the app once with a signal, it works without one.']],

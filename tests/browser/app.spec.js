@@ -1,7 +1,7 @@
 'use strict';
 // What a person does in AJ Math Path.
 const { test, expect, saved, menu } = require('./site.js');
-const Model_fresh = { schema: 3, mode: 'guide', voice: false, done: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0 } };
+const Model_fresh = { schema: 4, mode: 'guide', voice: false, done: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0, 18: 0 } };
 
 const type = async (page, n) => { for (const d of String(n)) await page.locator(`.keys [data-n="${d}"]`).click(); await page.getByRole('button', { name: 'Check' }).click(); };
 // Works out the answer the way a person would, from what is on the screen.
@@ -82,4 +82,17 @@ test('typing 11 shows the 1 in the answer first, then slides it up to the carry 
   await one.click(); await expect(entry).toHaveText('1'); await expect(up).toHaveCount(0);
   await one.click(); await expect(up).toHaveText('1'); await expect(entry).toHaveText('1');
   await erase.click(); await expect(up).toHaveCount(0); await expect(entry).toHaveText('1'); await erase.click(); await expect(entry).toHaveCount(0);
+});
+
+test('coins: a wrong name is corrected gently, and the right one moves on', async ({ page, site }) => {
+  await site.open(page); await page.locator('[data-topic="coins"]').click(); await page.locator('[data-level="16"]').click();
+  const coin = await page.evaluate(() => { const p = JSON.parse(localStorage.getItem(`${APP.id}.data`)).place; return Model.cards(p.level, p.seed)[0].coin; });
+  const other = coin === 'dime' ? 'penny' : 'dime';
+  await page.locator(`[data-do="pick"][data-coin="${other}"]`).click(); await expect(page.locator('.note')).toContainText('Not yet'); await expect(page.getByText('Card 1 of 5')).toBeVisible();
+  await page.locator(`[data-do="pick"][data-coin="${coin}"]`).click(); await expect(page.getByText('Card 2 of 5')).toBeVisible();
+});
+
+test('coins: the question and the pictures don’t give the name away to a screen reader', async ({ page, site }) => {
+  await site.open(page); await page.locator('[data-topic="coins"]').click(); await page.locator('[data-level="17"]').click();
+  for (const b of await page.locator('[data-do="pick"]').all()) expect(await b.getAttribute('aria-label')).not.toMatch(/penny|nickel|dime|quarter/i);
 });

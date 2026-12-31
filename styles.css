@@ -103,6 +103,14 @@ main.card { gap: .45rem; padding-top: .6rem; padding-bottom: calc(.6rem + env(sa
 main.card .answer { min-height: 2.5rem; }
 main.card .keys button { min-height: 2.9rem; }
 main.card .rods i { height: 2rem; }
+/* Coins */
+.shown { display: flex; justify-content: center; min-height: 100px; align-items: center; }
+.coin { display: block; flex: none; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.choices.coins button { display: grid; place-items: center; min-height: 8rem; border: 2px solid var(--edge); border-radius: 14px; background: var(--card); }
+.coinchart { display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem; align-items: end; text-align: center; font-size: .9rem; }
+.coinchart li { display: grid; justify-items: center; }
+
 /* The swatch for each theme tile */
 .sw-indigo i { background: linear-gradient(90deg, #272b63 50%, #ef8a2e 0); }
 .sw-meadow i { background: linear-gradient(90deg, #12443a 50%, #83dcc0 0); }

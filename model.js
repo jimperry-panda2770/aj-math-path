@@ -2,7 +2,7 @@
 /* What the app remembers, and the rules that make counting cards. No screen code in here.
    Raise "schema" every time the saved shape changes, and add a step to "migrations". Never edit an old step. */
 self.Model = (() => {
-  const SCHEMA = 3, SET = 5;
+  const SCHEMA = 4, SET = 5;
   const LEVELS = [
     { id: 1, name: 'Count things', about: 'Up to 10' },
     { id: 2, name: 'Count forward', about: 'Up to 20' },
@@ -18,7 +18,10 @@ self.Model = (() => {
     { id: 12, name: 'Take away from 18', about: 'Past ten' },
     { id: 13, name: 'No borrowing', about: 'Tens and ones' },
     { id: 14, name: 'Borrow a ten', about: 'Such as 21 take away 7' },
-    { id: 15, name: 'Bigger numbers', about: 'Up to 99' }
+    { id: 15, name: 'Bigger numbers', about: 'Up to 99' },
+    { id: 16, name: 'Name the coin', about: 'See it, pick its name' },
+    { id: 17, name: 'Find the coin', about: 'Hear its name, tap it' },
+    { id: 18, name: 'What it’s worth', about: 'Type the cents' }
   ];
   const isObject = x => !!x && typeof x === 'object' && !Array.isArray(x);
   const isCount = (x, most = 1e6) => Number.isInteger(x) && x >= 0 && x <= most;
@@ -84,6 +87,19 @@ self.Model = (() => {
     return difference(tens * 10 + ones, pick(0, tens - 2) * 10 + pick(ones + 1, 9));
   }
 
+  const COINS = [
+    { id: 'penny', name: 'Penny', cents: 1 }, { id: 'nickel', name: 'Nickel', cents: 5 },
+    { id: 'dime', name: 'Dime', cents: 10 }, { id: 'quarter', name: 'Quarter', cents: 25 }
+  ];
+  // A coin set shows all four coins, then one of them again, never the same coin twice in a row.
+  function coinSet(level, pick) {
+    const shuffle = list => { const out = [...list]; for (let i = out.length - 1; i > 0; i--) { const j = pick(0, i); [out[i], out[j]] = [out[j], out[i]]; } return out; };
+    const ids = COINS.map(c => c.id), turn = shuffle(ids);
+    const again = turn.slice(0, -1)[pick(0, turn.length - 2)];
+    const ask = { 16: 'name', 17: 'find', 18: 'value' }[level];
+    return [...turn, again].map(coin => ({ kind: 'coin', ask, coin, order: shuffle(ids), answer: ask === 'value' ? COINS.find(c => c.id === coin).cents : coin }));
+  }
+
   // A card is: the kind, the numbers shown (null is the blank), the answer, and the step between numbers.
   function card(level, pick) {
     if (level > 10) return subtraction(level, pick);
@@ -106,6 +122,7 @@ self.Model = (() => {
   // Five different cards for one set.
   function cards(level, seed) {
     const pick = picker(seed), list = [], seen = new Set();
+    if (level > 15) return coinSet(level, pick);
     while (list.length < SET) {
       const next = card(level, pick), key = JSON.stringify(next);
       if (!seen.has(key)) { seen.add(key); list.push(next); }
@@ -117,13 +134,15 @@ self.Model = (() => {
   const fresh = () => ({ schema: SCHEMA, mode: 'guide', voice: true, done: Object.fromEntries(LEVELS.map(l => [l.id, 0])), place: null });
 
   return {
-    id: APP.id, schema: SCHEMA, SET, LEVELS, cards, columns, borrowing, newSeed, fresh,
+    id: APP.id, schema: SCHEMA, SET, LEVELS, cards, columns, borrowing, COINS, newSeed, fresh,
     schemaOf: value => value?.schema,
     migrations: {
       // Shape 2 adds a count for each of the five kinds of addition.
       2: old => ({ ...old, schema: 2, done: { ...old.done, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0 } }),
       // Shape 3 adds a count for each of the five kinds of subtraction.
-      3: old => ({ ...old, schema: 3, done: { ...old.done, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0 } })
+      3: old => ({ ...old, schema: 3, done: { ...old.done, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0 } }),
+      // Shape 4 adds a count for each of the three kinds of coin practice.
+      4: old => ({ ...old, schema: 4, done: { ...old.done, 16: 0, 17: 0, 18: 0 } })
     },
 
     /* Checks everything, and builds a new clean object with only the parts we know. It throws when something is wrong. */
