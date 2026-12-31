@@ -2,7 +2,7 @@
 /* What the app remembers, and the rules that make counting cards. No screen code in here.
    Raise "schema" every time the saved shape changes, and add a step to "migrations". Never edit an old step. */
 self.Model = (() => {
-  const SCHEMA = 2, SET = 5;
+  const SCHEMA = 3, SET = 5;
   const LEVELS = [
     { id: 1, name: 'Count things', about: 'Up to 10' },
     { id: 2, name: 'Count forward', about: 'Up to 20' },
@@ -13,7 +13,12 @@ self.Model = (() => {
     { id: 7, name: 'Add to 20', about: 'Past ten' },
     { id: 8, name: 'Tens and ones', about: 'No carrying' },
     { id: 9, name: 'Carry a ten', about: 'Such as 14 + 7' },
-    { id: 10, name: 'Bigger sums', about: 'Up to 100' }
+    { id: 10, name: 'Bigger sums', about: 'Up to 100' },
+    { id: 11, name: 'Take away to 10', about: 'Small numbers' },
+    { id: 12, name: 'Take away from 18', about: 'Past ten' },
+    { id: 13, name: 'No borrowing', about: 'Tens and ones' },
+    { id: 14, name: 'Borrow a ten', about: 'Such as 21 take away 7' },
+    { id: 15, name: 'Bigger numbers', about: 'Up to 99' }
   ];
   const isObject = x => !!x && typeof x === 'object' && !Array.isArray(x);
   const isCount = (x, most = 1e6) => Number.isInteger(x) && x >= 0 && x <= most;
@@ -55,8 +60,33 @@ self.Model = (() => {
     return sum(tens * 10 + ones, more * 10 + pick(10 - ones, 9));
   }
 
+  /* Subtraction as it is done on paper. When the top digit is too small, a ten is borrowed from the next column. */
+  function borrowing(a, b) {
+    if (a <= 18 && b < 10) return [{ col: 'all', parts: [a, b], total: a - b, borrow: false }];
+    const steps = [];
+    let lent = 0;
+    for (let place = 1; place <= a; place *= 10) {
+      const top = Math.floor(a / place) % 10 - lent, bottom = Math.floor(b / place) % 10, borrow = top < bottom;
+      steps.push({ col: ['ones', 'tens'][steps.length], parts: [borrow ? top + 10 : top, bottom], total: (borrow ? top + 10 : top) - bottom, borrow });
+      lent = borrow ? 1 : 0;
+    }
+    return steps;
+  }
+  const difference = (a, b) => ({ kind: 'sub', a, b, answer: a - b, steps: borrowing(a, b) });
+
+  function subtraction(level, pick) {
+    if (level === 11) { const a = pick(2, 10); return difference(a, pick(1, a - 1)); }
+    if (level === 12) { const a = pick(11, 18); return difference(a, pick(a - 9, 9)); }
+    if (level === 15) { const a = pick(21, 99); return difference(a, pick(11, a - 1)); }
+    const tens = pick(2, 9);
+    if (level === 13) { const ones = pick(0, 9); return difference(tens * 10 + ones, pick(1, tens - 1) * 10 + pick(0, ones)); }
+    const ones = pick(0, 8);
+    return difference(tens * 10 + ones, pick(0, tens - 2) * 10 + pick(ones + 1, 9));
+  }
+
   // A card is: the kind, the numbers shown (null is the blank), the answer, and the step between numbers.
   function card(level, pick) {
+    if (level > 10) return subtraction(level, pick);
     if (level > 5) return addition(level, pick);
     if (level === 1) { const n = pick(1, 10); return { kind: 'things', answer: n }; }
     let step = 1;
@@ -87,11 +117,13 @@ self.Model = (() => {
   const fresh = () => ({ schema: SCHEMA, mode: 'guide', voice: true, done: Object.fromEntries(LEVELS.map(l => [l.id, 0])), place: null });
 
   return {
-    id: APP.id, schema: SCHEMA, SET, LEVELS, cards, columns, newSeed, fresh,
+    id: APP.id, schema: SCHEMA, SET, LEVELS, cards, columns, borrowing, newSeed, fresh,
     schemaOf: value => value?.schema,
     migrations: {
       // Shape 2 adds a count for each of the five kinds of addition.
-      2: old => ({ ...old, schema: 2, done: { ...old.done, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0 } })
+      2: old => ({ ...old, schema: 2, done: { ...old.done, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0 } }),
+      // Shape 3 adds a count for each of the five kinds of subtraction.
+      3: old => ({ ...old, schema: 3, done: { ...old.done, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0 } })
     },
 
     /* Checks everything, and builds a new clean object with only the parts we know. It throws when something is wrong. */

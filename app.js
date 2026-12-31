@@ -12,7 +12,9 @@
   const when = at => new Date(at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
   const BREAKS = ['Take a sip of water.', 'Stretch your arms and shoulders.', 'Rest your eyes. Look at something far away.', 'Take three slow breaths.'];
   // These are for this visit only, and are never saved.
-  let topic = state?.place?.level > 5 ? 'add' : 'count', col = 0, told = '';
+  const topicOf = level => (level > 10 ? 'sub' : level > 5 ? 'add' : 'count');
+  const TOPICS = { count: 'Counting', add: 'Adding', sub: 'Subtracting' };
+  let topic = topicOf(state?.place?.level), col = 0, told = '';
   let screen = 'home', deck = [], typed = '', misses = 0, shown = 0, counted = 0, setsNow = 0;
 
   function save() {
@@ -37,21 +39,31 @@
   function drawHome() {
     screen = 'home';
     const place = state.place, pickTopic = (id, words) => `<button class="btn ${topic === id ? 'main' : ''}" type="button" data-do="topic" data-topic="${id}" aria-pressed="${topic === id}">${words}</button>`, mode = (id, words) => `<button class="btn ${state.mode === id ? 'main' : ''}" type="button" data-do="mode" data-mode="${id}" aria-pressed="${state.mode === id}">${words}</button>`;
-    main.innerHTML = `${header()}<main id="main">${title(topic === 'add' ? 'Adding' : 'Counting')}
-      <div class="pair" role="group" aria-label="What to practice">${pickTopic('count', 'Counting')}${pickTopic('add', 'Adding')}</div>
+    main.innerHTML = `${header()}<main id="main">${title(TOPICS[topic])}
+      <div class="pair" role="group" aria-label="What to practice">${Object.entries(TOPICS).map(([id, words]) => pickTopic(id, words)).join('')}</div>
       <div class="pair" role="group" aria-label="How to practice">${mode('guide', 'Guide me')}${mode('try', 'Let me try')}</div>
       ${place ? button('resume', `Keep going: ${Model.LEVELS[place.level - 1].name}, card ${place.at + 1}`, 'main wide') : ''}
-      <ul class="levels">${Model.LEVELS.filter(l => (l.id > 5) === (topic === 'add')).map(l => `<li><button class="btn wide" type="button" data-do="level" data-level="${l.id}"><b>${l.name}</b><span>${l.about}${state.done[l.id] ? `. ${cardsWord(state.done[l.id])} done` : ''}</span></button></li>`).join('')}</ul></main>`;
+      <ul class="levels">${Model.LEVELS.filter(l => topicOf(l.id) === topic).map(l => `<li><button class="btn wide" type="button" data-do="level" data-level="${l.id}"><b>${l.name}</b><span>${l.about}${state.done[l.id] ? `. ${cardsWord(state.done[l.id])} done` : ''}</span></button></li>`).join('')}</ul></main>`;
   }
 
   function begin(level, seed, at) {
     state.place = { level, seed, at }; save();
     deck = Model.cards(level, seed); screen = 'card'; startCard(); Back.need(2);
   }
-  function startCard() { col = 0; told = ''; typed = ''; misses = 0; shown = 0; counted = 0; drawCard(); aloud(question(deck[state.place.at])); $('h1').focus(); }
+  function startCard() { col = 0; typed = ''; misses = 0; shown = 0; counted = 0; told = borrowed(deck[state.place.at]); drawCard(); aloud(`${question(deck[state.place.at])} ${told}`); $('h1').focus(); }
+
+  // What to say when the column being worked has to borrow.
+  const borrowed = card => {
+    const step = card.kind === 'sub' && card.steps[col];
+    return step && step.borrow ? `${step.parts[0] - 10} take away ${step.parts[1]} is not enough. Borrow a ten: now it’s ${step.parts[0]}.` : '';
+  };
 
   // The words for a card.
   function question(card) {
+    if (card.kind === 'sub') {
+      const step = card.steps[col], [from, less] = step.parts;
+      return `${card.a} take away ${card.b}. ${step.col === 'all' ? 'How many are left?' : `Take away the ${step.col}: ${from} take away ${less}.`}`;
+    }
     if (card.kind === 'add') {
       const step = card.steps[col], add = step.parts.join(' plus ');
       return `${card.a} plus ${card.b}. ${step.col === 'all' ? 'How many altogether?' : `Add the ${step.col}: ${add}.`}`;
@@ -62,6 +74,18 @@
   }
   const hintFor = card => card.kind === 'things' ? 'Tap the blocks one at a time. The last number you hear is how many.' : `Each number is ${Math.abs(card.step)} ${card.step > 0 ? 'more' : 'less'} than the one before it.`;
 
+  /* What is being typed shows in the sum as it goes, dashed until it's checked. The first digit appears in the answer.
+     When a second one is typed in a column that carries on, the first slides up to the next column. */
+  let slide = false; // true only just after a digit was typed, so the slide plays once
+  function entry(card, place) {
+    const low = 10 ** col, high = low * 10, two = typed.length === 2;
+    if (typed.length < 1 || typed.length > 2) return '';
+    if (place === low) return `<span class="typing">${typed.at(-1)}</span>`;
+    const carries = card.kind === 'add' && col < card.steps.length - 1;
+    return place === high && two && !carries ? `<span class="typing">${typed[0]}</span>` : '';
+  }
+  const peek = (card, place) => (card.kind === 'add' && col < card.steps.length - 1 && typed.length === 2 && place === 10 ** (col + 1) ? `<span class="peek ${slide ? 'slide' : ''}">${typed[0]}</span>` : '');
+
   // The sum written the way it is on paper, with the column being worked marked.
   function paper(card) {
     const step = card.steps[col], wide = String(card.answer).length, places = Array.from({ length: wide }, (_, i) => 10 ** (wide - 1 - i));
@@ -69,23 +93,46 @@
     const now = place => step.col === 'all' || place === 10 ** col;
     const carried = place => col > 0 && place === 10 ** col && card.steps[col - 1].total >= 10;
     const cells = (kind, fill) => places.map(place => fill(place, kind)).join('');
+    if (card.kind === 'sub') return takeaway(card, places, digit, now, cells);
     const number = n => cells('', place => `<span class="${now(place) && digit(n, place) !== '' ? 'now' : ''}">${digit(n, place)}</span>`);
     return `<div class="sum w${wide}" role="img" aria-label="${card.a} plus ${card.b}">
-      <b></b>${cells('', place => (carried(place) ? '<span class="carry">1</span>' : '<span></span>'))}
+      <b></b>${cells('', place => (carried(place) ? '<span class="carry">1</span>' : peek(card, place) || '<span></span>'))}
       <b></b>${number(card.a)}<b>+</b>${number(card.b)}<hr>
-      <b></b>${cells('', place => (place < 10 ** col ? `<span class="total">${digit(card.answer, place)}</span>` : '<span></span>'))}</div>`;
+      <b></b>${cells('', place => (place < 10 ** col ? `<span class="total">${digit(card.answer, place)}</span>` : entry(card, place) || '<span></span>'))}</div>`;
+  }
+
+  // A take-away on paper. A digit that lends a ten is crossed out, with what is left written above it.
+  function takeaway(card, places, digit, now, cells) {
+    const step = card.steps[col], at = place => Math.round(Math.log10(place));
+    const lent = place => at(place) > 0 && at(place) <= col + 1 && card.steps[at(place) - 1]?.borrow;
+    const borrows = place => at(place) <= col && card.steps[at(place)]?.borrow;
+    const above = place => (lent(place) ? `<span class="lent ${now(place) ? 'now' : ''}">${Math.floor(card.a / place) % 10 - 1}</span>` : '<span></span>');
+    const top = place => {
+      const own = digit(card.a, place);
+      if (own === '') return '<span></span>';
+      if (lent(place)) return `<span class="struck">${own}</span>`;
+      return `<span class="${now(place) ? 'now' : ''}">${borrows(place) ? card.steps[at(place)].parts[0] : step.col === 'all' ? card.a : own}</span>`;
+    };
+    const bottom = place => { const own = digit(card.b, place); return `<span class="${own !== '' && now(place) ? 'now' : ''}">${own}</span>`; };
+    return `<div class="sum w${places.length}" role="img" aria-label="${card.a} take away ${card.b}">
+      <b></b>${cells('', above)}<b></b>${cells('', top)}<b>−</b>${cells('', bottom)}<hr>
+      <b></b>${cells('', place => (place < 10 ** col ? `<span class="total">${digit(card.answer, place)}</span>` : entry(card, place) || '<span></span>'))}</div>`;
   }
 
   // Blocks for the column being worked, one group for each number. Tens are drawn as rods. Show me lights them one by one.
-  function groups(step) {
+  function groups(step, kind) {
+    if (kind === 'sub') {
+      const [from, less] = step.parts, gone = Math.max(0, shown - 1);
+      return `<div class="groups ${step.col === 'tens' ? 'rods' : ''}" aria-hidden="true"><span class="group">${Array.from({ length: from }, (_, i) => `<i class="${i >= from - gone ? 'gone' : i >= from - less ? 'going' : ''}"></i>`).join('')}</span></div>`;
+    }
     const lit = shown > 0 ? step.parts[0] + shown - 1 : 0;
     let i = 0;
     return `<div class="groups ${step.col === 'tens' ? 'rods' : ''}" aria-hidden="true">${step.parts.map(n => `<span class="group">${Array.from({ length: n }, () => `<i class="${i++ < lit ? 'lit' : ''}"></i>`).join('')}</span>`).join('')}</div>`;
   }
   // Counting on: start at the first number, then one hop for each tap of Show me.
   function hops(step) {
-    const from = step.parts[0];
-    return `<ol class="numline" aria-label="Number line">${Array.from({ length: step.total - from + 1 }, (_, i) => `<li class="${i < shown ? 'lit' : ''}">${from + i === step.total && i >= shown ? '?' : from + i}</li>`).join('')}</ol>`;
+    const from = step.parts[0], way = step.total < from ? -1 : 1;
+    return `<ol class="numline" aria-label="Number line">${Array.from({ length: Math.abs(step.total - from) + 1 }, (_, i) => `<li class="${i < shown ? 'lit' : ''}">${from + way * i === step.total && i >= shown ? '?' : from + way * i}</li>`).join('')}</ol>`;
   }
 
   // A number line from the first shown number up to the answer, one hop for each tap of Show me.
@@ -98,18 +145,18 @@
   function drawCard() {
     const card = deck[state.place.at], level = Model.LEVELS[state.place.level - 1], guide = state.mode === 'guide';
     const helping = guide || shown > 0 || misses >= 2, reveal = misses >= 3;
-    const step = card.kind === 'add' ? card.steps[col] : null, answer = step ? step.total : card.answer;
+    const step = card.steps ? card.steps[col] : null, answer = step ? step.total : card.answer;
     const picture = step
-      ? `${paper(card)}${groups(step)}${helping ? hops(step) : ''}`
+      ? `${paper(card)}${groups(step, card.kind)}${helping ? hops(step) : ''}`
       : card.kind === 'things'
       ? `<div class="blocks">${Array.from({ length: card.answer }, (_, i) => `<button type="button" data-do="count" data-i="${i}" class="${i < counted ? 'lit' : ''}" aria-label="Block">${i < counted ? i + 1 : ''}</button>`).join('')}</div>`
       : `<p class="row">${card.row.map(n => `<span>${n ?? (typed || '?')}</span>`).join('')}</p>${helping ? line(card) : ''}`;
-    const hint = step ? `Start at ${step.parts[0]} and count on ${step.total - step.parts[0]} more.` : hintFor(card);
+    const hint = !step ? hintFor(card) : card.kind === 'sub' ? `Start at ${step.parts[0]} and count back ${step.parts[1]}.` : `Start at ${step.parts[0]} and count on ${step.total - step.parts[0]} more.`;
     const note = reveal ? `It’s ${answer}. Type ${answer}, then tap Check.` : misses === 2 ? (card.kind === 'things' ? 'Not yet. Count the blocks together.' : 'Not yet. Tap Show me and follow the number line.') : misses === 1 ? `Not yet. ${hint}` : told || (guide ? hint : '');
     main.innerHTML = `${header()}<main id="main" class="card">${title(level.name)}
       <p class="soft">Card ${state.place.at + 1} of ${Model.SET}</p><p>${question(card)}</p>${picture}
       <p class="note" role="status">${note}</p>
-      <output class="answer" aria-label="Your answer">${typed || '&nbsp;'}</output>
+      <output class="answer ${step ? 'sr' : ''}" aria-label="Your answer">${typed || '&nbsp;'}</output>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-do="key" data-n="${n}">${n}</button>`).join('')}<button type="button" data-do="erase1">Erase</button><button type="button" data-do="key" data-n="0">0</button><button type="button" class="go" data-do="checkit">Check</button></div>
       <div class="pair">${card.kind === 'things' ? button('countone', 'Count with me') : button('showme', 'Show me')}${button('home', 'Stop for now')}</div></main>`;
   }
@@ -130,15 +177,15 @@
   ACTIONS.resume = () => begin(state.place.level, state.place.seed, state.place.at);
   ACTIONS.again = () => begin(lastLevel, Model.newSeed(), 0);
   ACTIONS.home = () => { Kit.hush(); drawHome(); Back.need(1); $('h1').focus(); };
-  ACTIONS.key = b => { typed = (typed + b.dataset.n).replace(/^0(?=\d)/, '').slice(0, 3); redraw(`[data-do="key"][data-n="${b.dataset.n}"]`); };
+  ACTIONS.key = b => { typed = (typed + b.dataset.n).replace(/^0(?=\d)/, '').slice(0, 3); slide = true; redraw(`[data-do="key"][data-n="${b.dataset.n}"]`); slide = false; };
   ACTIONS.erase1 = () => { typed = typed.slice(0, -1); redraw('[data-do="erase1"]'); };
   ACTIONS.count = b => { if (Number(b.dataset.i) < counted) return; counted++; redraw(`[data-i="${b.dataset.i}"]`); aloud(String(counted)); };
   ACTIONS.countone = () => { const card = deck[state.place.at]; counted = counted >= card.answer ? 1 : counted + 1; redraw('[data-do="countone"]'); aloud(String(counted)); };
   ACTIONS.showme = () => {
     const card = deck[state.place.at];
-    if (card.kind === 'add') {
-      const step = card.steps[col], from = step.parts[0];
-      shown = shown > step.total - from ? 1 : shown + 1; redraw('[data-do="showme"]'); aloud(String(from + shown - 1)); return;
+    if (card.steps) {
+      const step = card.steps[col], from = step.parts[0], way = step.total < from ? -1 : 1;
+      shown = shown > Math.abs(step.total - from) ? 1 : shown + 1; redraw('[data-do="showme"]'); aloud(String(from + way * (shown - 1))); return;
     }
     const all = card.row.map(n => n ?? card.answer), last = card.row.indexOf(null) + 1;
     shown = shown >= last ? 1 : shown + 1; redraw('[data-do="showme"]'); aloud(String(all[shown - 1]));
@@ -147,15 +194,16 @@
   ACTIONS.checkit = () => {
     const card = deck[state.place.at];
     if (!typed) { say('Type a number first.'); return; }
-    const step = card.kind === 'add' ? card.steps[col] : null;
+    const step = card.steps ? card.steps[col] : null;
     if (Number(typed) !== (step ? step.total : card.answer)) { misses++; typed = ''; redraw('[data-do="checkit"]'); aloud($('.note').textContent); return; }
     if (step && col < card.steps.length - 1) {
-      const carry = Math.floor(step.total / 10);
+      const carry = card.kind === 'add' ? Math.floor(step.total / 10) : 0;
       told = carry ? `${step.total}. Write ${step.total % 10}, and carry ${carry} to the ${card.steps[col + 1].col}.` : `${step.total}. Write ${step.total}.`;
-      col++; typed = ''; misses = 0; shown = 0; redraw('[data-do="checkit"]'); aloud(`${told} ${question(card)}`); return;
+      col++; typed = ''; misses = 0; shown = 0;
+      const next = borrowed(card); told = `${told} ${next}`.trim(); redraw('[data-do="checkit"]'); aloud(`${told} ${question(card)}`); return;
     }
     const { level, seed, at } = state.place; lastLevel = level; state.done[level]++;
-    if (at + 1 < Model.SET) { state.place = { level, seed, at: at + 1 }; if (save()) toast(step ? `Yes, ${card.a} plus ${card.b} makes ${card.answer}.` : 'Yes, that’s it.'); startCard(); }
+    if (at + 1 < Model.SET) { state.place = { level, seed, at: at + 1 }; if (save()) toast(!step ? 'Yes, that’s it.' : card.kind === 'sub' ? `Yes, ${card.a} take away ${card.b} leaves ${card.answer}.` : `Yes, ${card.a} plus ${card.b} makes ${card.answer}.`); startCard(); }
     else { state.place = null; save(); setsNow++; drawRest(); }
   };
 
@@ -218,6 +266,7 @@
   const HELP = [
     ['Counting practice', ['Choose <b>Counting</b>. Then choose <b>Guide me</b> to see help first, or <b>Let me try</b> to work on your own. Then pick a kind of counting.', 'Type with the big number buttons and tap <b>Check</b>. <b>Show me</b> and <b>Count with me</b> go one step for each tap.']],
     ['Adding', ['Choose <b>Adding</b> on the first screen. Bigger numbers are added one column at a time, starting on the right.', 'When a column makes ten or more, the app carries the 1 for you to see.']],
+    ['Subtracting', ['Choose <b>Subtracting</b> on the first screen. What’s left is called the difference.', 'When the top number is too small, the app borrows a ten and shows where it came from.']],
     ['Breaks and stopping', ['A set is five cards. A short break idea follows each set.', 'Tap <b>Stop for now</b> at any time. <b>Keep going</b> on the first screen brings you back to your card.']],
     ['Keep your progress safe', ['Your progress is only on this device. Tap <b>Menu</b>, then <b>Backup</b>, to save a backup file.']],
     ['Use it without a signal', ['After you’ve opened the app once with a signal, it works without one.']],

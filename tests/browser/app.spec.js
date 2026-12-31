@@ -1,7 +1,7 @@
 'use strict';
 // What a person does in AJ Math Path.
 const { test, expect, saved, menu } = require('./site.js');
-const Model_fresh = { schema: 2, mode: 'guide', voice: false, done: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0 } };
+const Model_fresh = { schema: 3, mode: 'guide', voice: false, done: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0 } };
 
 const type = async (page, n) => { for (const d of String(n)) await page.locator(`.keys [data-n="${d}"]`).click(); await page.getByRole('button', { name: 'Check' }).click(); };
 // Works out the answer the way a person would, from what is on the screen.
@@ -63,4 +63,23 @@ test('14 + 7: type 11, watch the 1 carry, type 2, and the sum is 21', async ({ p
   await page.locator('[data-do="resume"]').click(); await expect(page.locator('.sum .now')).toHaveText(['4', '7']);
   await type(page, 11); await expect(page.locator('.sum .carry')).toHaveText('1'); await expect(page.locator('.sum .total')).toHaveText('1');
   await type(page, 2); await expect(page.getByText('Card 2 of 5')).toBeVisible();
+});
+
+test('21 take away 7: the app borrows a ten, then type 4 and 1', async ({ page, site }) => {
+  await site.open(page);
+  const seed = await page.evaluate(() => { for (let s = 0; ; s++) { const c = Model.cards(14, s)[0]; if (c.a === 21 && c.b === 7) return s; } });
+  await site.open(page, { [site.key]: JSON.stringify({ ...Model_fresh, place: { level: 14, seed, at: 0 } }) });
+  await page.locator('[data-do="resume"]').click(); await expect(page.locator('.sum .now')).toHaveText(['11', '7']); await expect(page.locator('.sum .lent')).toHaveText('1'); await expect(page.locator('.note')).toContainText('Borrow a ten');
+  await type(page, 4); await expect(page.locator('.sum .total')).toHaveText('4');
+  await type(page, 1); await expect(page.getByText('Card 2 of 5')).toBeVisible();
+});
+
+test('typing 11 shows the 1 in the answer first, then slides it up to the carry spot', async ({ page, site }) => {
+  await site.open(page);
+  const seed = await page.evaluate(() => { for (let s = 0; ; s++) { const c = Model.cards(9, s)[0]; if (c.a === 14 && c.b === 7) return s; } });
+  await site.open(page, { [site.key]: JSON.stringify({ ...Model_fresh, place: { level: 9, seed, at: 0 } }) }); await page.locator('[data-do="resume"]').click();
+  const one = page.locator('.keys [data-n="1"]'), entry = page.locator('.sum .typing'), up = page.locator('.sum .peek'), erase = page.locator('[data-do="erase1"]');
+  await one.click(); await expect(entry).toHaveText('1'); await expect(up).toHaveCount(0);
+  await one.click(); await expect(up).toHaveText('1'); await expect(entry).toHaveText('1');
+  await erase.click(); await expect(up).toHaveCount(0); await expect(entry).toHaveText('1'); await erase.click(); await expect(entry).toHaveCount(0);
 });

@@ -8,6 +8,7 @@ What changed in each version, for developers. People see the notes in `version.j
 - Name and icons for AJ Math Path, made from PWA-Template 1.3.3.
 - Counting practice: five kinds, guided or on your own, number line, breaks and resume.
 - Addition practice: five kinds up to 100, column by column, with blocks, number line and animated carrying.
+- Subtraction practice: five kinds up to 99, with animated borrowing.
 
 ### Saved data
-- First version. Shape 2 adds counts for addition; shape 1 (testing only, never published) upgrades and keeps a copy.
+- First version. Shape 3 adds counts for subtraction and shape 2 for addition; shapes 1 and 2 (testing only, never published) upgrade and keep a copy.

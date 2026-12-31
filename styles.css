@@ -77,8 +77,18 @@ main .btn.main { background: var(--acc); color: var(--accI); }
 .sum.w1 { grid-template-columns: repeat(2, 2.6rem); }
 .sum.w3 { grid-template-columns: repeat(4, 2.6rem); }
 .sum .now { background: var(--acc); color: var(--accI); }
-.sum .carry { font-size: 1.3rem; border: 2px dashed var(--acc); color: var(--acc); animation: carry 1s ease-out; }
+.sum .carry { font-size: 1.3rem; border: 2px dashed var(--acc); color: var(--acc); }
+.sum .typing, .sum .peek { border: 2px dashed var(--edge); }
+.sum .peek { font-size: 1.3rem; }
+.sum .peek.slide { animation: carry .9s ease-out; }
 .sum hr { grid-column: 1 / -1; width: 100%; min-height: 0; margin: .15rem 0; border: 0; border-top: 3px solid var(--ink); }
+/* Borrowing: the lending digit is crossed out, and what is left drops in above it */
+.sum .struck { text-decoration: line-through .2rem; color: var(--dim); }
+.sum .lent { font-size: 1.3rem; border: 2px dashed var(--acc); color: var(--acc); animation: borrow 1s ease-out; }
+.sum .lent.now { background: var(--acc); color: var(--accI); }
+@keyframes borrow { from { transform: translateY(1.9rem); } }
+.groups .going { border-style: dashed; }
+.groups .gone { opacity: .25; }
 @keyframes carry { from { transform: translate(2.6rem, 5.5rem); } }
 .groups { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem 1.2rem; }
 .group { display: grid; grid-template-columns: repeat(5, 1.2rem); gap: .2rem; align-content: start; }
@@ -86,7 +96,7 @@ main .btn.main { background: var(--acc); color: var(--accI); }
 .rods .group { grid-template-columns: repeat(5, .7rem); }
 .rods i { height: 2.4rem; }
 .groups .lit { background: var(--acc); border-color: var(--acc); }
-@media (prefers-reduced-motion: reduce) { .numline .lit { transition: none; } .sum .carry { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .numline .lit { transition: none; } .sum .peek.slide, .sum .lent { animation: none; } }
 
 /* Cards sit closer together, so the number buttons stay on screen */
 main.card { gap: .45rem; padding-top: .6rem; padding-bottom: calc(.6rem + env(safe-area-inset-bottom)); }

@@ -39,6 +39,7 @@ self.APP = {
     { version: '1.0.0', date: 'December 31, 2026', main: 'The first version of AJ Math Path.', items: [
       'Five kinds of counting practice, with Guide me and Let me try.',
       'Five kinds of addition, one column at a time, with blocks and a carried ten you can watch.',
+      'Five kinds of subtraction, with borrowing shown step by step.',
       'A break idea after every five cards, and your place is kept.'
     ] }
   ]
