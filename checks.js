@@ -3,6 +3,11 @@
 // Every version in version.js needs a list here. Each line: a short id that never changes, what to do, and what should happen.
 // Words in <b> are names on the screen, exactly as shown. This file is public: never put names or private details in it.
 APP.tests = {
+  '1.4.0': [
+    ['review-add', 'In <b>Solve It With Me</b>, finish 36 plus 27.', 'You solved it shows the finished sum with the carried 1, and a line for the ones and the tens.'],
+    ['borrowed-one', 'Work 42 take away 17 and look at the top row.', 'The borrowed 1 is small, raised and a different color from the 2.'],
+    ['review-borrow', 'Finish 42 take away 17 the same way.', 'The 4 is crossed out with 3 above it, and the words say you borrowed a ten.']
+  ],
   '1.3.0': [
     ['names', 'Look at the first screen.', 'The topics say <b>Addition</b> and <b>Subtraction</b>.'],
     ['paper-sum', 'Tap <b>Solve It With Me</b>. Type a first number, tap the lower box and type a second number. Switch between <b>Addition (+)</b> and <b>Subtraction (−)</b>.', 'The numbers are stacked like a sum on paper, and the sign changes.'],

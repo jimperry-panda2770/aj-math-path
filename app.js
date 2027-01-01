@@ -127,36 +127,39 @@
   const peek = (card, place) => (card.kind === 'add' && col < card.steps.length - 1 && typed.length === 2 && place === 10 ** (col + 1) ? `<span class="peek ${slide ? 'slide' : ''}">${typed[0]}</span>` : '');
 
   // The sum written the way it is on paper, with the column being worked marked.
-  function paper(card) {
-    const step = card.steps[col], wide = String(card.answer).length, places = Array.from({ length: wide }, (_, i) => 10 ** (wide - 1 - i));
+  function paper(card, done = false) { // done: the finished sum, with every carry and borrow kept for review
+    const step = done ? {} : card.steps[col], wide = String(card.answer).length, places = Array.from({ length: wide }, (_, i) => 10 ** (wide - 1 - i));
     const digit = (n, place) => (n >= place || place === 1 ? Math.floor(n / place) % 10 : '');
-    const now = place => step.col === 'all' || place === 10 ** col;
-    const carried = place => col > 0 && place === 10 ** col && card.steps[col - 1].total >= 10;
+    const now = place => !done && (step.col === 'all' || place === 10 ** col);
+    const carried = place => card.steps.some((s, i) => s.total >= 10 && place === 10 ** (i + 1) && (done ? i + 1 < card.steps.length : i + 1 === col));
     const cells = (kind, fill) => places.map(place => fill(place, kind)).join('');
-    if (card.kind === 'sub') return takeaway(card, places, digit, now, cells);
+    if (card.kind === 'sub') return takeaway(card, places, digit, now, cells, done);
     const number = n => cells('', place => `<span class="${now(place) && digit(n, place) !== '' ? 'now' : ''}">${digit(n, place)}</span>`);
     return `<div class="sum w${wide}" role="img" aria-label="${card.a} plus ${card.b}">
       <b></b>${cells('', place => (carried(place) ? '<span class="carry">1</span>' : peek(card, place) || '<span></span>'))}
       <b></b>${number(card.a)}<b>+</b>${number(card.b)}<hr>
-      <b></b>${cells('', place => (place < 10 ** col ? `<span class="total">${digit(card.answer, place)}</span>` : entry(card, place) || '<span></span>'))}</div>`;
+      <b></b>${cells('', place => (done || place < 10 ** col ? `<span class="total">${digit(card.answer, place)}</span>` : entry(card, place) || '<span></span>'))}</div>`;
   }
 
+  // 12 after borrowing: the 1 that was borrowed is small and raised, so it isn't mistaken for part of the old number.
+  const withTen = n => (n >= 10 ? `<sup class="borrowed">1</sup>${n - 10}` : n);
+
   // A take-away on paper. A digit that lends a ten is crossed out, with what is left written above it.
-  function takeaway(card, places, digit, now, cells) {
-    const step = card.steps[col], at = place => Math.round(Math.log10(place));
-    const lent = place => at(place) > 0 && at(place) <= col + 1 && card.steps[at(place) - 1]?.borrow;
-    const borrows = place => at(place) <= col && card.steps[at(place)]?.borrow;
+  function takeaway(card, places, digit, now, cells, done) {
+    const step = done ? {} : card.steps[col], upTo = done ? card.steps.length - 1 : col, at = place => Math.round(Math.log10(place));
+    const lent = place => at(place) > 0 && at(place) <= upTo + 1 && card.steps[at(place) - 1]?.borrow;
+    const borrows = place => at(place) <= upTo && card.steps[at(place)]?.borrow;
     const above = place => (lent(place) ? `<span class="lent ${now(place) ? 'now' : ''}">${Math.floor(card.a / place) % 10 - 1}</span>` : '<span></span>');
     const top = place => {
       const own = digit(card.a, place);
       if (own === '') return '<span></span>';
       if (lent(place)) return `<span class="struck">${own}</span>`;
-      return `<span class="${now(place) ? 'now' : ''}">${borrows(place) ? card.steps[at(place)].parts[0] : step.col === 'all' ? card.a : own}</span>`;
+      return `<span class="${now(place) ? 'now' : ''}">${borrows(place) ? withTen(card.steps[at(place)].parts[0]) : step.col === 'all' ? card.a : own}</span>`;
     };
     const bottom = place => { const own = digit(card.b, place); return `<span class="${own !== '' && now(place) ? 'now' : ''}">${own}</span>`; };
     return `<div class="sum w${places.length}" role="img" aria-label="${card.a} take away ${card.b}">
       <b></b>${cells('', above)}<b></b>${cells('', top)}<b>−</b>${cells('', bottom)}<hr>
-      <b></b>${cells('', place => (place < 10 ** col ? `<span class="total">${digit(card.answer, place)}</span>` : entry(card, place) || '<span></span>'))}</div>`;
+      <b></b>${cells('', place => (done || place < 10 ** col ? `<span class="total">${digit(card.answer, place)}</span>` : entry(card, place) || '<span></span>'))}</div>`;
   }
 
   // Blocks for the column being worked, one group for each number. Tens are drawn as rods. Show me lights them one by one.
@@ -242,11 +245,21 @@
     if (!card) { entry2.note = entry2.a && entry2.b ? 'To take away, type the bigger number first.' : 'Type both numbers first.'; solveAgain('[data-do="gosolve"]'); aloud(entry2.note); return; }
     own = card; screen = 'card'; startCard();
   };
+  // What was done in each column, in words, to look back over.
+  function review(card) {
+    return `<ol class="review" aria-label="How we solved it">${card.steps.map((step, i) => {
+      const [from, less] = step.parts, label = step.col === 'all' ? '' : `${step.col[0].toUpperCase()}${step.col.slice(1)}: `;
+      if (card.kind === 'sub') return `<li>${label}${step.borrow ? `${from - 10} is smaller than ${less}, so borrow a ten. ` : ''}${from} take away ${less} leaves ${step.total}.</li>`;
+      const carry = step.total >= 10 && i < card.steps.length - 1 ? ` Write ${step.total % 10} and carry 1.` : '';
+      return `<li>${label}${step.parts.join(' plus ')} makes ${step.total}.${carry}</li>`;
+    }).join('')}</ol>`;
+  }
+
   function drawSolved() {
     screen = 'solved';
     const words = own.kind === 'sub' ? `${own.a} take away ${own.b} leaves ${own.answer}.` : `${own.a} plus ${own.b} makes ${own.answer}.`;
     main.innerHTML = `${header()}<main id="main" class="trouble">${title('You solved it')}
-      <p>${words}</p>${button('solve', 'Another problem', 'main')}${button('home', 'Done')}</main>`;
+      <p>${words}</p>${paper(own, true)}${review(own)}${button('solve', 'Another problem', 'main')}${button('home', 'Done')}</main>`;
     aloud(`You solved it. ${words}`); $('h1').focus();
   }
 
@@ -411,7 +424,7 @@
     ['Addition', ['Choose <b>Addition</b> on the first screen. Bigger numbers are added one column at a time, starting on the right.', 'When a column makes ten or more, the app carries the 1 for you to see.']],
     ['Subtraction', ['Choose <b>Subtraction</b> on the first screen. What’s left is called the difference.', 'When the top number is too small, the app borrows a ten and shows where it came from.']],
     ['Coins', ['Choose <b>Coins</b> on the first screen. <b>Show me</b> puts all four coins side by side with their names and worth.', 'For now the coins are placeholder drawings, sized to match each other. Practice with real coins too.']],
-    ['Solve It With Me', ['Type any two numbers up to 99, choose <b>Addition (+)</b> or <b>Subtraction (−)</b>, then tap <b>Start</b>. The app coaches you; it doesn’t just give the answer.', 'Your own problems are not saved.']],
+    ['Solve It With Me', ['Type any two numbers up to 99, choose <b>Addition (+)</b> or <b>Subtraction (−)</b>, then tap <b>Start</b>. The app coaches you; it doesn’t just give the answer. When you finish, your sum stays on the screen with each column written out.', 'Your own problems are not saved.']],
     ['Warm up and check-in', ['On the first screen you can say how today is going. It only changes what’s suggested, and isn’t saved.', '<b>Warm up</b> is three easy counting cards that don’t count toward your progress.']],
     ['Breaks and stopping', ['A set is five cards. A short break idea follows each set.', 'Add your own reminders in <b>Menu</b>, then <b>Break reminders</b>.', 'If a card takes a few tries, one similar card comes at the end of the set.', 'Tap <b>Stop for now</b> at any time. <b>Keep going</b> on the first screen brings you back to your card.']],
     ['Keep your progress safe', ['Your progress is only on this device. Tap <b>Menu</b>, then <b>Backup</b>, to save a backup file.']],
