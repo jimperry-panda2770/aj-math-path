@@ -6,7 +6,7 @@ self.APP = {
   // Names the saved information on people's phones. Once an app is published, NEVER change it, or they lose sight of their data.
   id: 'aj-math-path',
   name: 'AJ Math Path',
-  version: '1.4.0',
+  version: '1.5.0',
   // The template version this app was last matched with. The update-from-template skill changes it.
   template: '1.3.3',
   url: 'https://jimperry-panda2770.github.io/aj-math-path/',
@@ -36,6 +36,9 @@ self.APP = {
   testing: true,
 
   notes: [
+    { version: '1.5.0', date: 'January 1, 2027', main: 'Coin practice now uses photos of real coins.', items: [
+      'Both sides of the penny, nickel, dime and quarter are photos.'
+    ] },
     { version: '1.4.0', date: 'January 1, 2027', main: 'You can look back at how you solved your own problem.', items: [
       'The You solved it screen keeps your finished sum, with what was carried or borrowed.',
       'Each column is written out in words underneath.',
