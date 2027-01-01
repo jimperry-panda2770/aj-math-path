@@ -3,6 +3,10 @@
 // Every version in version.js needs a list here. Each line: a short id that never changes, what to do, and what should happen.
 // Words in <b> are names on the screen, exactly as shown. This file is public: never put names or private details in it.
 APP.tests = {
+  '1.9.0': [
+    ['walk-steps', 'Open <b>Help</b>, then <b>Show me around</b>, and tap <b>Next</b> to the end.', 'Back and Next never move, and the last button is <b>Finish</b>.'],
+    ['walk-top', 'On any step, look at the top.', 'The title, read aloud, Feedback and the X are on one line.']
+  ],
   '1.8.0': [
     ['tick-line', 'Open <b>Menu</b>, then <b>Break reminders</b>, and tap one.', 'The check mark sits beside the words, not above them.'],
     ['set-size', 'Open <b>Menu</b>, then <b>Cards in a set</b>, choose 10, and start a new practice.', 'The card says 1 of 10, and the break comes after the tenth.'],

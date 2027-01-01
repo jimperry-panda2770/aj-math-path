@@ -1,6 +1,6 @@
 {
   "name": "aj-math-path",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "private": true,
   "description": "Testing tools for this app. Nothing in here is downloaded by people who use the app.",
   "engines": {
@@ -14,9 +14,10 @@
     "check:kit": "node scripts/check-kit.js",
     "kit:seal": "node scripts/check-kit.js --seal",
     "check:production": "node scripts/check-production.js",
+    "check:standards": "node scripts/check-standards.js",
     "test:unit": "node --test \"tests/unit/*.test.js\"",
     "test:browser": "playwright test",
-    "checks": "npm run check:syntax && npm run lint && npm run check:pwa && npm run check:kit && npm run check:production && npm run test:unit",
+    "checks": "npm run check:syntax && npm run lint && npm run check:pwa && npm run check:kit && npm run check:production && npm run check:standards && npm run test:unit",
     "test": "npm run checks && npm run test:browser"
   },
   "devDependencies": {

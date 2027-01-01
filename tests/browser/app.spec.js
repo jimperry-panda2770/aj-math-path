@@ -39,8 +39,8 @@ test('a stopped card is kept, and Back goes to the first screen', async ({ page,
 });
 
 test('the walkthrough shows once', async ({ page, site }) => {
-  await site.open(page, {}, { walk: true }); for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'Start', exact: true }).click(); await expect.poll(() => page.evaluate(() => localStorage.getItem(`${APP.id}.walked`))).toBe('true'); await page.reload(); await expect(page.locator('#ksheet')).toBeHidden();
+  await site.open(page, {}, { walk: true }); for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Finish', exact: true }).click(); await expect.poll(() => page.evaluate(() => localStorage.getItem(`${APP.id}.walked`))).toBe('true'); await page.reload(); await expect(page.locator('#ksheet')).toBeHidden();
 });
 
 test('help shows the version first', async ({ page, site }) => {
@@ -173,7 +173,7 @@ test('a reminder typed in an earlier version is kept, shown as words, and can be
 });
 
 test('the walkthrough can be opened again from Help', async ({ page, site }) => {
-  await site.open(page); await page.getByRole('button', { name: 'Help' }).click(); await page.getByRole('button', { name: 'Show me around' }).click(); await expect(page.locator('#sheet-title')).toHaveText('Welcome');
+  await site.open(page); await page.getByRole('button', { name: 'Help' }).click(); await page.getByRole('button', { name: 'Show me around' }).click(); await expect(page.locator('#sheet-title')).toHaveText('Show me around'); await expect(page.locator('#ksheet .step h3')).toHaveText('Welcome');
 });
 
 test('help can be searched', async ({ page, site }) => {
