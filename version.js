@@ -6,7 +6,7 @@ self.APP = {
   // Names the saved information on people's phones. Once an app is published, NEVER change it, or they lose sight of their data.
   id: 'aj-math-path',
   name: 'AJ Math Path',
-  version: '1.0.0',
+  version: '1.0.1',
   // The template version this app was last matched with. The update-from-template skill changes it.
   template: '1.3.3',
   url: 'https://jimperry-panda2770.github.io/aj-math-path/',
@@ -36,6 +36,10 @@ self.APP = {
   testing: true,
 
   notes: [
+    { version: '1.0.1', date: 'December 31, 2026', main: 'Counting blocks now follows your taps.', items: [
+      'Guide me shades the block to tap next.',
+      'Let me try counts in any order, and each number shows on the block you tapped.'
+    ] },
     { version: '1.0.0', date: 'December 31, 2026', main: 'The first version of AJ Math Path.', items: [
       'Five kinds of counting practice, with Guide me and Let me try.',
       'Five kinds of addition, one column at a time, with blocks and a carried ten you can watch.',

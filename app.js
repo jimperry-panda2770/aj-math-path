@@ -18,7 +18,7 @@
   const topicOf = level => (level > 15 ? 'coins' : level > 10 ? 'sub' : level > 5 ? 'add' : 'count');
   const TOPICS = { count: 'Counting', add: 'Adding', sub: 'Subtracting', coins: 'Coins' };
   let topic = topicOf(state?.place?.level), col = 0, told = '';
-  let screen = 'home', deck = [], typed = '', misses = 0, shown = 0, counted = 0, setsNow = 0;
+  let screen = 'home', deck = [], typed = '', misses = 0, shown = 0, picked = [], nudge = '', setsNow = 0; // picked: the blocks counted so far, in the order they were counted
 
   function save() {
     if (data.save(state)) return true;
@@ -66,7 +66,7 @@
     screen = 'card'; startCard(); Back.need(2);
   }
   ACTIONS.warmup = () => { own = null; warm = { deck: Model.warmup(Model.newSeed()), at: 0 }; screen = 'card'; startCard(); Back.need(2); };
-  function startCard() { col = 0; typed = ''; misses = 0; shown = 0; counted = 0; told = borrowed(current()); drawCard(); aloud(`${question(current())} ${told}`); $('h1').focus(); }
+  function startCard() { col = 0; typed = ''; misses = 0; shown = 0; picked = []; nudge = ''; told = borrowed(current()); drawCard(); aloud(`${question(current())} ${told}`); $('h1').focus(); }
 
   // What to say when the column being worked has to borrow.
   const borrowed = card => {
@@ -196,16 +196,23 @@
       : step
       ? `${stepList(card)}${paper(card)}${groups(step, card.kind)}${helping ? hops(step) : ''}`
       : card.kind === 'things'
-      ? `<div class="blocks">${Array.from({ length: card.answer }, (_, i) => `<button type="button" data-do="count" data-i="${i}" class="${i < counted ? 'lit' : ''}" aria-label="Block">${i < counted ? i + 1 : ''}</button>`).join('')}</div>`
+      ? blockGrid(card, guide)
       : `<p class="row">${card.row.map(n => `<span>${n ?? (typed || '?')}</span>`).join('')}</p>${helping ? line(card) : ''}`;
     const hint = !step ? hintFor(card) : card.kind === 'sub' ? `Start at ${step.parts[0]} and count back ${step.parts[1]}.` : `Start at ${step.parts[0]} and count on ${step.total - step.parts[0]} more.`;
     const note = reveal ? (tapping ? `It’s the ${coinName(card.coin)}. Tap it to go on.` : `It’s ${answer}. Type ${answer}, then tap Check.`) : misses === 2 ? (card.kind === 'coin' ? 'Not yet. Look at the four coins.' : card.kind === 'things' ? 'Not yet. Count the blocks together.' : 'Not yet. Tap Show me and follow the number line.') : misses === 1 ? `Not yet. ${hint}` : told || (guide ? hint : '');
     main.innerHTML = `${header()}<main id="main" class="card">${title(warm ? 'Warm up' : own ? 'Solve It With Me' : Model.LEVELS[state.place.level - 1].name)}
       ${own ? '' : `<p class="soft">${warm ? `Warm-up ${warm.at + 1} of ${warm.deck.length}` : state.place.at < Model.SET ? `Card ${state.place.at + 1} of ${Model.SET}` : 'One more like an earlier one'}</p>`}<p>${question(card)}</p>${picture}
-      <p class="note" role="status">${note}</p>
+      <p class="note" role="status">${nudge || note}</p>
       ${tapping ? '' : `<output class="answer ${step ? 'sr' : ''}" aria-label="Your answer">${typed || '&nbsp;'}</output>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-do="key" data-n="${n}">${n}</button>`).join('')}<button type="button" data-do="erase1">Erase</button><button type="button" data-do="key" data-n="0">0</button><button type="button" class="go" data-do="checkit">Check</button></div>`}
       <div class="pair">${card.kind === 'things' ? button('countone', 'Count with me') : button('showme', 'Show me')}${button('home', 'Stop for now')}</div></main>`;
+  }
+
+  // Guide me shades the one block to tap next. Let me try takes any order. Either way the number goes on the block that was counted.
+  const firstUncounted = card => Array.from({ length: card.answer }, (_, i) => i).find(i => !picked.includes(i));
+  function blockGrid(card, guide) {
+    const next = guide ? firstUncounted(card) : undefined;
+    return `<div class="blocks">${Array.from({ length: card.answer }, (_, i) => { const n = picked.indexOf(i) + 1; return `<button type="button" data-do="count" data-i="${i}" class="${n ? 'lit' : i === next ? 'next' : ''}" aria-label="${n ? `Block ${n}` : i === next ? 'Block to tap next' : 'Block'}">${n || ''}</button>`; }).join('')}</div>`;
   }
 
   /* ---------- Solve It With Me: the person's own problem ---------- */
@@ -257,8 +264,14 @@
   ACTIONS.home = () => { Kit.hush(); drawHome(); Back.need(1); $('h1').focus(); };
   ACTIONS.key = b => { typed = (typed + b.dataset.n).replace(/^0(?=\d)/, '').slice(0, 3); slide = true; redraw(`[data-do="key"][data-n="${b.dataset.n}"]`); slide = false; };
   ACTIONS.erase1 = () => { typed = typed.slice(0, -1); redraw('[data-do="erase1"]'); };
-  ACTIONS.count = b => { if (Number(b.dataset.i) < counted) return; counted++; redraw(`[data-i="${b.dataset.i}"]`); aloud(String(counted)); };
-  ACTIONS.countone = () => { const card = current(); counted = counted >= card.answer ? 1 : counted + 1; redraw('[data-do="countone"]'); aloud(String(counted)); };
+  const countBlock = (i, focus) => { picked.push(i); nudge = ''; redraw(focus); aloud(String(picked.length)); };
+  ACTIONS.count = b => {
+    const i = Number(b.dataset.i), focus = `[data-i="${i}"]`;
+    if (picked.includes(i)) return;
+    if (state.mode === 'guide' && i !== firstUncounted(current())) { nudge = 'Tap the shaded block.'; redraw(focus); aloud(nudge); return; }
+    countBlock(i, focus);
+  };
+  ACTIONS.countone = () => { const card = current(); if (picked.length >= card.answer) picked = []; countBlock(firstUncounted(card), '[data-do="countone"]'); };
   ACTIONS.showme = () => {
     const card = current();
     if (card.kind === 'coin') { shown = 1; redraw('[data-do="showme"]'); aloud(Model.COINS.map(c => `${c.name}, ${worth(c.id)}`).join('. ')); return; }

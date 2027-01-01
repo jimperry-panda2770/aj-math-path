@@ -219,3 +219,36 @@ test('it can be used by touch', async ({ page, site, hasTouch }) => {
   await page.getByRole('button', { name: 'Check' }).tap(); await expect(page.getByText('Card 2 of 5')).toBeVisible();
   await page.getByRole('button', { name: 'Menu', exact: true }).tap(); await expect(page.locator('#ksheet')).toBeVisible(); await page.touchscreen.tap(20, 20); await expect(page.locator('#ksheet')).toBeHidden();
 });
+
+const blocks = page => page.locator('.blocks button');
+// Some cards have only one block, which can't show a wrong tap or a different order. So these tests start on a card with at least three.
+const openThings = async (page, site, mode) => {
+  await site.open(page);
+  await page.evaluate(guide => { let seed = 0; while (Model.cards(1, seed)[0].answer < 3) seed++; localStorage.setItem(`${APP.id}.data`, JSON.stringify({ ...Model.fresh(), mode: guide ? 'guide' : 'try', place: { level: 1, seed, at: 0, again: null } })); }, mode === 'Guide me');
+  await page.reload(); await page.locator('[data-do="resume"]').click();
+};
+
+test('Guide me: only the shaded block counts, and the shade moves along', async ({ page, site }) => {
+  await openThings(page, site, 'Guide me'); const n = await answer(page);
+  await expect(page.locator('.blocks .next')).toHaveCount(1); await expect(blocks(page).nth(0)).toHaveClass('next');
+  await blocks(page).nth(n - 1).click(); // a block that isn't shaded
+  await expect(page.locator('.blocks .lit')).toHaveCount(0); await expect(page.locator('.note')).toHaveText('Tap the shaded block.');
+  await blocks(page).nth(0).click(); await expect(blocks(page).nth(0)).toHaveText('1'); await expect(blocks(page).nth(1)).toHaveClass('next'); await expect(page.locator('.note')).not.toHaveText('Tap the shaded block.');
+  for (let i = 1; i < n; i++) await blocks(page).nth(i).click();
+  await expect(page.locator('.blocks .lit')).toHaveCount(n); await expect(page.locator('.blocks .next')).toHaveCount(0);
+});
+
+test('Let me try: any order, and each number lands on the block that was tapped', async ({ page, site }) => {
+  await openThings(page, site, 'Let me try'); const n = await answer(page);
+  await expect(page.locator('.blocks .next')).toHaveCount(0);
+  await blocks(page).nth(n - 1).click(); await expect(blocks(page).nth(n - 1)).toHaveText('1'); await expect(blocks(page).nth(0)).toHaveText('');
+  await blocks(page).nth(0).click(); await expect(blocks(page).nth(0)).toHaveText('2');
+  await blocks(page).nth(n - 1).click(); await expect(blocks(page).nth(n - 1)).toHaveText('1'); await expect(page.locator('.blocks .lit')).toHaveCount(2); // never counted twice
+});
+
+test('Count with me fills the blocks nobody has counted yet, then starts over', async ({ page, site }) => {
+  await openThings(page, site, 'Let me try'); const n = await answer(page), go = page.getByRole('button', { name: 'Count with me' });
+  await blocks(page).nth(n - 1).click(); await go.click(); await expect(blocks(page).nth(0)).toHaveText('2');
+  for (let i = 2; i < n; i++) await go.click(); await expect(page.locator('.blocks .lit')).toHaveCount(n);
+  await go.click(); await expect(page.locator('.blocks .lit')).toHaveCount(1); await expect(blocks(page).nth(0)).toHaveText('1');
+});

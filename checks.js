@@ -3,6 +3,10 @@
 // Every version in version.js needs a list here. Each line: a short id that never changes, what to do, and what should happen.
 // Words in <b> are names on the screen, exactly as shown. This file is public: never put names or private details in it.
 APP.tests = {
+  '1.0.1': [
+    ['blocks-guide', 'Tap <b>Guide me</b>, then <b>Count things</b>. Tap a block that isn’t shaded, then the shaded one.', 'The first tap asks for the shaded block. The shaded one shows 1, and the shade moves on.'],
+    ['blocks-try', 'Tap <b>Let me try</b>, then <b>Count things</b>. Tap the blocks in any order.', 'Each number shows on the block you tapped, and no block counts twice.']
+  ],
   '1.0.0': [
     ['name-icon', 'Add the app to your Home Screen and look at it there.', 'It’s called Math Path, with an icon of three rising blocks and a plus sign.'],
     ['count-things', 'Tap <b>Count things</b>, then tap each block. Type the number and tap <b>Check</b>.', 'Each block shows its number, and a right answer moves to the next card.'],

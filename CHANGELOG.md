@@ -2,6 +2,11 @@
 
 What changed in each version, for developers. People see the notes in `version.js`.
 
+## [1.0.1] - 2026-12-31
+
+### Fixed
+- Counting blocks: the number showed on the leftmost block, not the one tapped. Guide me now shades and accepts only the next block; Let me try numbers blocks in tap order.
+
 ## [1.0.0] - 2026-12-31
 
 ### Saved data
