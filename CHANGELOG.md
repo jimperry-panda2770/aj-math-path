@@ -2,6 +2,11 @@
 
 What changed in each version, for developers. People see the notes in `version.js`.
 
+## [1.5.0] - 2027-01-01
+
+### Changed
+- Coin pictures are photos of real coins, replacing the placeholder drawings. Photo metadata was removed.
+
 ## [1.4.0] - 2027-01-01
 
 ### Added

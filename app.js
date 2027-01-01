@@ -90,10 +90,9 @@
     return `<img class="coin" src="coin-${id}-${side}.png" width="${size}" height="${size}" alt="">`;
   }
   const chart = side => `<ul class="coinchart">${Model.COINS.map(c => `<li>${coin(c.id, side, true)}<b>${c.name}</b><span>${worth(c.id)}</span></li>`).join('')}</ul>`;
-  const PLACEHOLDER = '<p class="soft small stand-in">Placeholder drawings. Coin photos are coming.</p>';
   function coinCard(card, helping) {
-    if (card.ask === 'find') return `<div class="choices coins">${card.order.map(id => `<button type="button" data-do="pick" data-coin="${id}" aria-label="${LOOKS[id].says}">${coin(id, card.side)}</button>`).join('')}</div>${helping ? chart(card.side) : ''}${PLACEHOLDER}`;
-    return `<p class="shown" role="img" aria-label="${LOOKS[card.coin].says}">${coin(card.coin, card.side)}</p>${helping ? chart(card.side) : ''}${card.ask === 'name' ? `<div class="choices">${card.order.map(id => `<button class="btn" type="button" data-do="pick" data-coin="${id}">${Model.COINS.find(c => c.id === id).name}</button>`).join('')}</div>` : ''}${PLACEHOLDER}`;
+    if (card.ask === 'find') return `<div class="choices coins">${card.order.map(id => `<button type="button" data-do="pick" data-coin="${id}" aria-label="${LOOKS[id].says}">${coin(id, card.side)}</button>`).join('')}</div>${helping ? chart(card.side) : ''}`;
+    return `<p class="shown" role="img" aria-label="${LOOKS[card.coin].says}">${coin(card.coin, card.side)}</p>${helping ? chart(card.side) : ''}${card.ask === 'name' ? `<div class="choices">${card.order.map(id => `<button class="btn" type="button" data-do="pick" data-coin="${id}">${Model.COINS.find(c => c.id === id).name}</button>`).join('')}</div>` : ''}`;
   }
 
   // The words for a card.
@@ -423,7 +422,7 @@
     ['Counting practice', ['Choose <b>Counting</b>. Then choose <b>Guide me</b> to see help first, or <b>Let me try</b> to work on your own. Then pick a kind of counting.', 'Type with the big number buttons and tap <b>Check</b>. <b>Show me</b> and <b>Count with me</b> go one step for each tap.']],
     ['Addition', ['Choose <b>Addition</b> on the first screen. Bigger numbers are added one column at a time, starting on the right.', 'When a column makes ten or more, the app carries the 1 for you to see.']],
     ['Subtraction', ['Choose <b>Subtraction</b> on the first screen. What’s left is called the difference.', 'When the top number is too small, the app borrows a ten and shows where it came from.']],
-    ['Coins', ['Choose <b>Coins</b> on the first screen. <b>Show me</b> puts all four coins side by side with their names and worth.', 'For now the coins are placeholder drawings, sized to match each other. Practice with real coins too.']],
+    ['Coins', ['Choose <b>Coins</b> on the first screen. <b>Show me</b> puts all four coins side by side with their names and worth.', 'The pictures are photos of real coins, sized to match each other. Coins from other years can look a little different. Practice with real coins too.']],
     ['Solve It With Me', ['Type any two numbers up to 99, choose <b>Addition (+)</b> or <b>Subtraction (−)</b>, then tap <b>Start</b>. The app coaches you; it doesn’t just give the answer. When you finish, your sum stays on the screen with each column written out.', 'Your own problems are not saved.']],
     ['Warm up and check-in', ['On the first screen you can say how today is going. It only changes what’s suggested, and isn’t saved.', '<b>Warm up</b> is three easy counting cards that don’t count toward your progress.']],
     ['Breaks and stopping', ['A set is five cards. A short break idea follows each set.', 'Add your own reminders in <b>Menu</b>, then <b>Break reminders</b>.', 'If a card takes a few tries, one similar card comes at the end of the set.', 'Tap <b>Stop for now</b> at any time. <b>Keep going</b> on the first screen brings you back to your card.']],

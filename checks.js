@@ -3,6 +3,10 @@
 // Every version in version.js needs a list here. Each line: a short id that never changes, what to do, and what should happen.
 // Words in <b> are names on the screen, exactly as shown. This file is public: never put names or private details in it.
 APP.tests = {
+  '1.5.0': [
+    ['coin-photos', 'Choose <b>Coins</b>, then open a card and tap <b>Show me</b>.', 'The four coins are photos, upright and clear, with the dime smallest and the quarter largest.'],
+    ['coin-colors', 'Look at the penny beside the other three.', 'Only the penny looks copper. The others look silver.']
+  ],
   '1.4.0': [
     ['review-add', 'In <b>Solve It With Me</b>, finish 36 plus 27.', 'You solved it shows the finished sum with the carried 1, and a line for the ones and the tens.'],
     ['borrowed-one', 'Work 42 take away 17 and look at the top row.', 'The borrowed 1 is small, raised and a different color from the 2.'],
@@ -34,7 +38,7 @@ APP.tests = {
     ['add-blocks', 'On an adding card, tap <b>Show me</b> several times.', 'One more block and one more number on the line light up with each tap.'],
     ['borrow', 'Tap <b>Subtraction</b>, then <b>Borrow a ten</b>. Take away the right column, then the left.', 'A digit is crossed out, what’s left drops in above it, and the next column shows its new number.'],
     ['coin-name', 'Tap <b>Coins</b>, then <b>Name the coin</b>. Tap a wrong name, then the right one.', 'A gentle hint shows, then the next card.'],
-    ['coin-real', 'Hold real coins beside the placeholder drawings on a <b>Find the coin</b> card.', 'Say whether the sizes and colors help you match them.'],
+    ['coin-real', 'Hold real coins beside the pictures on a <b>Find the coin</b> card.', 'Say whether the sizes and colors help you match them.'],
     ['solve', 'Tap <b>Solve It With Me</b>. Type 36, keep <b>Add</b>, tap <b>Second number</b>, type 27, then <b>Start</b>.', 'The app works it with you one column at a time, ending at 63.'],
     ['resume', 'Stop on card 3 with <b>Stop for now</b>. Close the app and open it again.', '<b>Keep going</b> brings you back to card 3.'],
     ['checkin', 'On the first screen, tap <b>Hard</b>.', 'A gentle note shows. Nothing changes unless you tap <b>Use Guide me</b>.'],
