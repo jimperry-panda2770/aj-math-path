@@ -161,3 +161,61 @@ test('a two-column sum shows which step you are on', async ({ page, site }) => {
   const here = page.locator('.steps [aria-current="step"]'); await expect(here).toContainText('Ones'); await expect(here).toContainText('You are here');
   await type(page, 11); await expect(here).toContainText('Tens');
 });
+
+/* ---------- Carried over from the template's tests ---------- */
+test('a typed reminder that looks like code is shown as words and never runs', async ({ page, site }) => {
+  await site.open(page); await menu(page, 'Break reminders'); const nasty = '<img src=x onerror="document.title=1">';
+  await page.getByRole('textbox', { name: 'New reminder' }).fill(nasty); await page.getByRole('button', { name: 'Add reminder' }).click();
+  await expect(page.locator('#ksheet li span').first()).toHaveText(nasty); await expect(page.locator('#ksheet img')).toHaveCount(0); await expect(page).toHaveTitle(site.app.name);
+});
+
+test('an empty reminder is not added', async ({ page, site }) => {
+  await site.open(page); await menu(page, 'Break reminders'); await page.getByRole('textbox', { name: 'New reminder' }).fill('   '); await page.getByRole('button', { name: 'Add reminder' }).click();
+  await expect(page.locator('#ksheet')).toContainText('Type a reminder first.'); await expect(page.locator('#ksheet li')).toHaveCount(0);
+});
+
+test('the walkthrough can be opened again from Help', async ({ page, site }) => {
+  await site.open(page); await page.getByRole('button', { name: 'Help' }).click(); await page.getByRole('button', { name: 'Show me around' }).click(); await expect(page.locator('#sheet-title')).toHaveText('Welcome');
+});
+
+test('help can be searched', async ({ page, site }) => {
+  await site.open(page); await page.getByRole('button', { name: 'Help' }).click();
+  await page.getByRole('searchbox').fill('signal'); await expect(page.locator('#hl h3').first()).toBeVisible(); await expect(page.locator('#hl')).not.toContainText('Tester checklist');
+  await page.getByRole('searchbox').fill('zebra'); await expect(page.getByText('Nothing found. Try a different word.')).toBeVisible(); await page.getByRole('searchbox').fill(''); await expect(page.locator('#hl details').first()).toBeVisible();
+});
+
+test('colors, light and dark, contrast and text size are remembered', async ({ page, site }) => {
+  await site.open(page); await menu(page, 'Colors and text size');
+  for (const name of ['Fantastic', 'Dark', 'Largest']) await page.getByRole('radio', { name, exact: true }).check(); await page.getByRole('checkbox', { name: 'High contrast' }).check(); await page.getByRole('button', { name: 'Done' }).click();
+  await page.reload(); const html = page.locator('html');
+  for (const [name, value] of Object.entries({ look: 'fantastic', mode: 'dark', text: 'xxl', contrast: 'high' })) await expect(html).toHaveAttribute(`data-${name}`, value);
+  expect(await html.evaluate(e => getComputedStyle(e).backgroundColor)).toBe('rgb(0, 0, 0)');
+});
+
+test('"Match my phone" follows the phone', async ({ page, site }) => {
+  await site.open(page); const color = () => page.locator('html').evaluate(e => getComputedStyle(e).backgroundColor); await page.emulateMedia({ colorScheme: 'light' }); const light = await color(); await page.emulateMedia({ colorScheme: 'dark' }); expect(await color()).not.toBe(light);
+});
+
+test('feedback is off: nothing can be sent, and nothing is stored to send later', async ({ page, site }) => {
+  test.skip(!!site.app.inbox, 'This app has feedback turned on.');
+  await site.open(page); await menu(page, 'Feedback'); await expect(page.locator('#ksheet')).toContainText('Feedback isn’t set up'); await expect(page.locator('#ksheet form')).toHaveCount(0);
+  expect(await page.evaluate(() => Kit.queue({ comment: 'x' }))).toBe(false); expect(await page.evaluate(() => Kit.sendBox())).toBe(0); expect(await page.evaluate(id => localStorage.getItem(`${id}.outbox`), site.app.id)).toBeNull();
+});
+
+test('About this app gives credit in the right order', async ({ page, site }) => { await site.open(page); await menu(page, 'About this app'); await expect(page.locator('#ksheet dt')).toHaveText(['Jim Perry', 'Claude']); });
+
+test('a card can be worked from the keyboard', async ({ page, site }) => {
+  await site.open(page); await page.getByRole('button', { name: /^Count forward/ }).focus(); await page.keyboard.press('Enter');
+  for (const d of String(await answer(page))) { await page.locator(`.keys [data-n="${d}"]`).focus(); await page.keyboard.press('Enter'); }
+  await page.getByRole('button', { name: 'Check' }).focus(); await page.keyboard.press('Enter'); await expect(page.getByText('Card 2 of 5')).toBeVisible();
+  await page.getByRole('button', { name: 'Menu', exact: true }).focus(); await page.keyboard.press('Enter'); await expect(page.locator('#sheet-title')).toBeFocused();
+  await page.keyboard.press('Escape'); await expect(page.locator('#ksheet')).toBeHidden(); await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeFocused();
+});
+
+test('it can be used by touch', async ({ page, site, hasTouch }) => {
+  test.skip(!hasTouch, 'Only on phone sizes.');
+  await site.open(page); await page.getByRole('button', { name: /^Count forward/ }).tap();
+  for (const d of String(await answer(page))) await page.locator(`.keys [data-n="${d}"]`).tap();
+  await page.getByRole('button', { name: 'Check' }).tap(); await expect(page.getByText('Card 2 of 5')).toBeVisible();
+  await page.getByRole('button', { name: 'Menu', exact: true }).tap(); await expect(page.locator('#ksheet')).toBeVisible(); await page.touchscreen.tap(20, 20); await expect(page.locator('#ksheet')).toBeHidden();
+});

@@ -52,3 +52,17 @@ test('erasing asks first, and only removes this app’s information', async ({ p
   await menu(page, 'Backup'); await page.getByRole('button', { name: 'Erase everything' }).click(); await page.locator('#ksheet').getByRole('button', { name: 'Erase everything' }).click(); await expect(page.locator('[data-do="resume"]')).toHaveCount(0);
   expect(await page.evaluate(k => [localStorage.getItem(k), localStorage.getItem('another-app.data')], site.key)).toEqual([null, 'keep me']);
 });
+
+for (const old of [2, 3, 4]) test(`progress saved in shape ${old} is upgraded in the browser, and the original is kept`, async ({ page, site }) => {
+  await site.open(page, { [site.key]: samples[old] }); await expect(page.locator('#ktoast')).toContainText('updated for this version'); await expect(page.locator('[data-do="resume"]')).toContainText('card 4');
+  expect(await page.evaluate(key => localStorage.getItem(Object.keys(localStorage).find(x => x.startsWith(`${key}.copy.`))), site.key)).toBe(samples[old]);
+  expect(done(await saved(page, site.key))).toBe(9);
+});
+
+test('a full phone keeps a typed reminder in the box, and does not add or remove one', async ({ page, site }) => {
+  await site.open(page); await menu(page, 'Break reminders'); const box = page.getByRole('textbox', { name: 'New reminder' }), add = page.getByRole('button', { name: 'Add reminder' });
+  await box.fill('Saved one'); await add.click(); await expect(page.locator('#ksheet li')).toHaveCount(1);
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); }; });
+  await box.fill('Not saved'); await add.click(); await expect(page.locator('#ktoast')).toContainText('wouldn’t save'); await expect(page.locator('#ksheet li')).toHaveCount(1); await expect(box).toHaveValue('Not saved');
+  await page.locator('#ksheet li button').click(); await expect(page.locator('#ksheet li')).toHaveCount(1);
+});

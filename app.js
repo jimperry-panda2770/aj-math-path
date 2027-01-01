@@ -361,9 +361,14 @@
   ACTIONS.remind = () => {
     const words = $('#remind').value.trim().slice(0, Model.LONG);
     if (!words) { reminders('Type a reminder first.'); return; }
-    state.reminders.push(words); reminders(save() ? 'Added.' : ''); $('#remind')?.focus();
+    const before = state.reminders; state.reminders = [...before, words];
+    if (save()) { reminders('Added.'); $('#remind')?.focus(); return; }
+    state.reminders = before; // not saved, so don't show it as added; the words stay in the box to try again
   };
-  ACTIONS.unremind = b => { state.reminders.splice(Number(b.dataset.i), 1); reminders(save() ? 'Removed.' : ''); };
+  ACTIONS.unremind = b => {
+    const before = state.reminders; state.reminders = before.filter((_, i) => i !== Number(b.dataset.i));
+    if (save()) reminders('Removed.'); else state.reminders = before;
+  };
 
   /* ---------- Menu ---------- */
   ACTIONS.menu = () => { open('Menu', `<div class="menu">${self.Beta?.menu() ?? ''}${APP.looks ? row('look', 'Colors and text size', 'look') : ''}${state ? row('aloud', `Read cards by itself: ${state.voice ? 'On' : 'Off'}`, 'voice') : ''}${state ? row('news', 'Break reminders', 'reminders') : ''}${row('save', 'Backup', 'backups')}${row('talk', 'Feedback', 'feedback')}${voting ? Vote.mark(row('talk', 'Vote on ideas', 'vote')) : ''}${APP.share ? row('share', 'Share', 'share') : ''}${row('phone', 'Put it on your phone', 'install')}${row('news', 'What’s new', 'news')}${APP.more ? row('apps', 'More of our apps', 'apps') : ''}${row('lock', 'Privacy', 'privacy')}${row('info', 'About this app', 'credits')}</div>`); allSafe(); };
