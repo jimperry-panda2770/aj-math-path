@@ -56,12 +56,14 @@ const saved = (page, key) => page.evaluate(k => JSON.parse(localStorage.getItem(
 const menu = async (page, name) => { await page.getByRole('button', { name: 'Menu', exact: true }).click(); await page.locator('#ksheet .menu').getByRole('button', { name }).click(); }; // a line in the menu, not the speech bubble above it
 // Answers one card correctly, the way a person would, so that something new is saved.
 const type = async (page, number) => { for (const digit of String(number)) await page.locator(`[data-do="key"][data-n="${digit}"]`).click(); };
-const rightAnswer = page => page.evaluate(k => { const { place } = JSON.parse(localStorage.getItem(k)); return Model.cards(place.level, place.seed)[place.at].answer; }, `${APP.id}.data`);
+const rightAnswer = page => page.evaluate(k => { const { place } = JSON.parse(localStorage.getItem(k)); return Model.cards(place.level, place.seed, place.size)[place.at].answer; }, `${APP.id}.data`);
 const answerCard = async page => {
   const level = page.locator('[data-do="level"][data-level="2"]'), go = page.locator('[data-do="resume"]');
   if (await level.isVisible()) await ((await go.isVisible()) ? go : level).click();
   await type(page, await rightAnswer(page)); await page.getByRole('button', { name: 'Check' }).click(); const next = page.locator('[data-do="next"]'); if (await next.count()) await next.click();
 };
+// Saved progress for someone who chose sets of five.
+const fives = { [`${APP.id}.data`]: JSON.stringify({ schema: 6, mode: 'guide', voice: true, done: Object.fromEntries(Array.from({ length: 18 }, (_, i) => [i + 1, 0])), set: 5, place: null, reminders: [] }) };
 const done = value => Object.values(value.done).reduce((sum, n) => sum + n, 0);
 
-module.exports = { test, expect: base.expect, APP, ROOT, FOLDER, saved, menu, type, rightAnswer, answerCard, done };
+module.exports = { test, expect: base.expect, APP, ROOT, FOLDER, saved, menu, type, rightAnswer, answerCard, done, fives };

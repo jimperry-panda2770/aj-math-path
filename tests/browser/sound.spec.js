@@ -1,13 +1,13 @@
 'use strict';
 // The music note in the top bar: reading cards by itself, on or off.
-const { test, expect, saved, menu } = require('./site.js');
+const { fives, test, expect, saved, menu } = require('./site.js');
 
 // The test browser has no voices, so this stands in for a device that has one and keeps what was said.
 const withVoice = page => page.addInitScript(() => { self.said = []; const fake = { getVoices: () => [{ name: 'Own', lang: 'en-US', localService: true, default: true }], speak: u => { self.said.push(u.text); setTimeout(() => u.onend?.()); }, cancel() {}, addEventListener() {} }; Object.defineProperty(self, 'speechSynthesis', { value: fake }); self.SpeechSynthesisUtterance = function Words(text) { this.text = text; }; });
 const note = page => page.locator('header.top [data-do="voice"]');
 
 test('the music note turns reading on and off, is remembered, and the menu agrees', async ({ page, site }) => {
-  await withVoice(page); await site.open(page); await expect(note(page)).toHaveAttribute('aria-pressed', 'true'); await expect(note(page).locator('path')).toHaveCount(1);
+  await withVoice(page); await site.open(page, fives); await expect(note(page)).toHaveAttribute('aria-pressed', 'true'); await expect(note(page).locator('path')).toHaveCount(1);
   await note(page).click(); await expect(note(page)).toHaveAttribute('aria-pressed', 'false'); await expect(note(page)).toBeFocused(); await expect(page.locator('#ktoast')).toContainText('no longer read');
   expect((await saved(page, site.key)).voice).toBe(false);
   await page.reload(); await expect(note(page)).toHaveAttribute('aria-pressed', 'false');
@@ -16,7 +16,7 @@ test('the music note turns reading on and off, is remembered, and the menu agree
 });
 
 test('tapping the music note keeps the card and what was typed', async ({ page, site }) => {
-  await withVoice(page); await site.open(page); await page.getByRole('button', { name: /^Count forward/ }).click(); await page.locator('.keys [data-n="7"]').click();
+  await withVoice(page); await site.open(page, fives); await page.getByRole('button', { name: /^Count forward/ }).click(); await page.locator('.keys [data-n="7"]').click();
   await note(page).click(); await expect(page.locator('output.answer')).toHaveText('7'); await expect(page.getByText('Card 1 of 5')).toBeVisible();
 });
 

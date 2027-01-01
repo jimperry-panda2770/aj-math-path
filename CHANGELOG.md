@@ -2,6 +2,20 @@
 
 What changed in each version, for developers. People see the notes in `version.js`.
 
+## [1.8.0] - 2027-01-01
+
+### Added
+- Sets of 5, 10 or 15 cards, chosen in the menu. The default is 15.
+
+### Changed
+- Count things goes up to 20.
+
+### Fixed
+- The check mark on a chosen reminder sat on its own line.
+
+### Saved data
+- Shape 6 adds `set`, and `size` for a set under way. Upgraded progress gets 15, and an unfinished set stays at five.
+
 ## [1.7.0] - 2027-01-01
 
 ### Added

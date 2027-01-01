@@ -3,6 +3,12 @@
 // Every version in version.js needs a list here. Each line: a short id that never changes, what to do, and what should happen.
 // Words in <b> are names on the screen, exactly as shown. This file is public: never put names or private details in it.
 APP.tests = {
+  '1.8.0': [
+    ['tick-line', 'Open <b>Menu</b>, then <b>Break reminders</b>, and tap one.', 'The check mark sits beside the words, not above them.'],
+    ['set-size', 'Open <b>Menu</b>, then <b>Cards in a set</b>, choose 10, and start a new practice.', 'The card says 1 of 10, and the break comes after the tenth.'],
+    ['count-twenty', 'Play a few <b>Count things</b> cards.', 'Some cards have more than 10 blocks, never more than 20.'],
+    ['set-kept', 'Before updating, stop partway through a set. After updating, tap <b>Keep going</b>.', 'You are on the same card of 5.']
+  ],
   '1.7.0': [
     ['next', 'Finish any card.', 'The app says what was right, reads it, and waits until you tap <b>Next</b>.'],
     ['hear', 'On a card, tap the letter A with sound waves beside the question.', 'The question is read again.'],

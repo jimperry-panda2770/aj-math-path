@@ -6,7 +6,7 @@ self.APP = {
   // Names the saved information on people's phones. Once an app is published, NEVER change it, or they lose sight of their data.
   id: 'aj-math-path',
   name: 'AJ Math Path',
-  version: '1.7.0',
+  version: '1.8.0',
   // The template version this app was last matched with. The update-from-template skill changes it.
   template: '1.3.3',
   url: 'https://jimperry-panda2770.github.io/aj-math-path/',
@@ -39,6 +39,11 @@ self.APP = {
   testing: true,
 
   notes: [
+    { version: '1.8.0', date: 'January 1, 2027', main: 'A set is now 15 cards, and you can change it to 5 or 10.', items: [
+      'Choose 5, 10 or 15 cards in Menu, then Cards in a set.',
+      'Count things now goes up to 20.',
+      'A check mark on a chosen button now stays on the same line.'
+    ] },
     { version: '1.7.0', date: 'January 1, 2027', main: 'The app now waits for you to tap Next after each card.', items: [
       'What was right stays on the screen until you tap Next.',
       'A button beside each question reads it again.',
