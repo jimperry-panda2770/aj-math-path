@@ -157,3 +157,8 @@ main.card .tenslabel { margin: 0; font-size: .95rem; }
 .sw-meadow i { background: linear-gradient(90deg, #12443a 50%, #83dcc0 0); }
 .sw-sunset i { background: linear-gradient(90deg, #5e1f1c 50%, #ff9f78 0); }
 .sw-fantastic i { background: linear-gradient(90deg, #fff 0 9.09%, #ffafc8 0 18.18%, #74d7ee 0 27.27%, #613915 0 36.36%, #000 0 45.45%, #e40303 0 54.54%, #ff8c00 0 63.63%, #ffed00 0 72.72%, #008026 0 81.81%, #004dff 0 90.9%, #750787 0); }
+
+/* Number range: small buttons side by side, so all three kinds fit. */
+.ranges { display: flex; flex-wrap: wrap; gap: .4rem; }
+#ksheet .ranges .btn { flex: 1 1 auto; width: auto; min-width: 44px; padding-inline: .3rem; white-space: nowrap; }
+.ranges + h3, #ksheet p + h3 { margin-top: .6rem; }

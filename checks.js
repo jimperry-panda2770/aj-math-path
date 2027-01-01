@@ -3,6 +3,11 @@
 // Every version in version.js needs a list here. Each line: a short id that never changes, what to do, and what should happen.
 // Words in <b> are names on the screen, exactly as shown. This file is public: never put names or private details in it.
 APP.tests = {
+  '1.10.0': [
+    ['range-pick', 'Open <b>Menu</b>, then <b>Number range</b>, and pick 10 under <b>Addition</b>. Then choose <b>Addition</b>.', 'Only <b>Add to 10</b> shows, and its cards never go above 10.'],
+    ['range-count', 'Pick 50 under <b>Counting</b>, then try <b>Count things</b>.', 'There are up to 50 blocks, and they are easy enough to tap.'],
+    ['range-solve', 'With 10 still picked for addition, try 8 plus 7 in <b>Solve It With Me</b>.', 'It asks for smaller numbers.']
+  ],
   '1.9.1': [
     ['always-breaks', 'Open <b>Menu</b>, then <b>Break reminders</b>.', 'Four breaks are listed under <b>Always included</b>.'],
     ['no-snack', 'Look under <b>Add more</b>.', 'There is no snack choice.']

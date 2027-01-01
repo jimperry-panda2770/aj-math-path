@@ -222,7 +222,7 @@ const blocks = page => page.locator('.blocks button');
 // Some cards have only one block, which can't show a wrong tap or a different order. So these tests start on a card with at least three.
 const openThings = async (page, site, mode) => {
   await site.open(page, fives);
-  await page.evaluate(guide => { let seed = 0; while (Model.cards(1, seed)[0].answer < 3) seed++; localStorage.setItem(`${APP.id}.data`, JSON.stringify({ ...Model.fresh(), mode: guide ? 'guide' : 'try', place: { level: 1, seed, at: 0, again: null, size: 5 } })); }, mode === 'Guide me');
+  await page.evaluate(guide => { let seed = 0; while (Model.cards(1, seed)[0].answer < 3) seed++; localStorage.setItem(`${APP.id}.data`, JSON.stringify({ ...Model.fresh(), mode: guide ? 'guide' : 'try', place: { level: 1, seed, at: 0, again: null, size: 5, max: 0 } })); }, mode === 'Guide me');
   await page.reload(); await page.locator('[data-do="resume"]').click();
 };
 

@@ -7,11 +7,11 @@ const version = page => page.evaluate(() => self.APP?.version), names = page => 
 const bar = page => page.locator('#update');
 
 test('an update waits, says what it brings, and installs after a yes', async ({ page, site }) => {
-  await site.open(page, { [site.key]: samples[6] }); await site.ready(page); site.publish(NEXT, 'A brighter list.'); site.edit('app.js', "count: 'Counting'", "count: 'New counting'"); await look(page);
+  await site.open(page, { [site.key]: samples[7] }); await site.ready(page); site.publish(NEXT, 'A brighter list.'); site.edit('app.js', "count: 'Counting'", "count: 'New counting'"); await look(page);
   await expect(bar(page)).toContainText(`Update ready: ${site.app.version} to ${NEXT}`); await expect(bar(page)).toContainText('A brighter list.');
   await page.reload(); expect(await version(page), 'reloading does not install it').toBe(site.app.version); await expect(page.getByRole('heading', { name: 'Counting' })).toBeVisible();
   await bar(page).getByRole('button', { name: 'Update now' }).click(); await expect(page.getByRole('heading', { name: 'New counting' })).toBeVisible(); expect(await version(page)).toBe(NEXT);
-  await expect(bar(page)).toContainText(`Updated to version ${NEXT}`); expect(await saved(page, site.key)).toEqual(JSON.parse(samples[6])); expect(await names(page)).toEqual([`${site.app.id}-${NEXT}`]);
+  await expect(bar(page)).toContainText(`Updated to version ${NEXT}`); expect(await saved(page, site.key)).toEqual(JSON.parse(samples[7])); expect(await names(page)).toEqual([`${site.app.id}-${NEXT}`]);
   await bar(page).getByRole('button', { name: 'OK' }).click(); await page.reload(); await expect(bar(page)).toBeEmpty();
 });
 
@@ -21,22 +21,22 @@ test('Later leaves everything alone, and work can go on', async ({ page, site })
 });
 
 test('after the app is fully closed the update may finish, and it says so', async ({ page, context, site }) => {
-  await site.open(page, { [site.key]: samples[6] }); await site.ready(page); site.publish(NEXT); await look(page); await expect(bar(page)).toContainText('Update ready');
-  await page.close(); const again = await context.newPage(); await expect(async () => { await again.goto('about:blank'); await again.goto(site.url); expect(await version(again)).toBe(NEXT); }).toPass(); expect(await saved(again, site.key)).toEqual(JSON.parse(samples[6]));
+  await site.open(page, { [site.key]: samples[7] }); await site.ready(page); site.publish(NEXT); await look(page); await expect(bar(page)).toContainText('Update ready');
+  await page.close(); const again = await context.newPage(); await expect(async () => { await again.goto('about:blank'); await again.goto(site.url); expect(await version(again)).toBe(NEXT); }).toPass(); expect(await saved(again, site.key)).toEqual(JSON.parse(samples[7]));
   expect(await again.evaluate(id => localStorage.getItem(`${id}.version`), site.app.id)).toBe(`"${NEXT}"`);
 });
 
 test('an update that changes how information is saved keeps every item and the original', async ({ page, site }) => {
-  await site.open(page, { [site.key]: samples[6] }); await site.ready(page); site.publish(NEXT);
-  site.edit('model.js', 'const SCHEMA = 6', 'const SCHEMA = 7'); site.edit('model.js', 'migrations: {', 'migrations: { 7: old => ({ ...old, schema: 7 }),'); await look(page); await bar(page).getByRole('button', { name: 'Update now' }).click();
-  await expect(bar(page)).toContainText(`Updated to version ${NEXT}`); const now = await saved(page, site.key); expect(now).toEqual({ ...JSON.parse(samples[6]), schema: 7 }); expect(await page.evaluate(old => Object.values(localStorage).includes(old), samples[6])).toBe(true);
+  await site.open(page, { [site.key]: samples[7] }); await site.ready(page); site.publish(NEXT);
+  site.edit('model.js', 'const SCHEMA = 7', 'const SCHEMA = 8'); site.edit('model.js', 'migrations: {', 'migrations: { 8: old => ({ ...old, schema: 8 }),'); await look(page); await bar(page).getByRole('button', { name: 'Update now' }).click();
+  await expect(bar(page)).toContainText(`Updated to version ${NEXT}`); const now = await saved(page, site.key); expect(now).toEqual({ ...JSON.parse(samples[7]), schema: 8 }); expect(await page.evaluate(old => Object.values(localStorage).includes(old), samples[7])).toBe(true);
 });
 
 test('an update with a broken upgrade leaves the information untouched, and a fixed version recovers it', async ({ page, site }) => {
-  await site.open(page, { [site.key]: samples[6] }); await site.ready(page); site.publish(NEXT); site.edit('model.js', 'const SCHEMA = 6', 'const SCHEMA = 7'); site.edit('model.js', 'migrations: {', "migrations: { 7: () => { throw new Error('A mistake'); },"); await look(page); await bar(page).getByRole('button', { name: 'Update now' }).click();
-  await expect(page.getByRole('heading', { name: 'Your progress needs attention' })).toBeVisible(); expect(await page.evaluate(k => localStorage.getItem(k), site.key)).toBe(samples[6]);
-  site.edit('version.js', `version: '${NEXT}'`, "version: '99.1.1'"); site.edit('version.js', 'notes: [', "notes: [\n    { version: '99.1.1', date: 'January 2, 2027', main: 'Fixed.', items: ['Fixed.'] },"); site.edit('model.js', "7: () => { throw new Error('A mistake'); }", '7: old => ({ ...old, schema: 7 })'); await look(page); await bar(page).getByRole('button', { name: 'Update now' }).click();
-  await expect(page.locator('[data-do="resume"]')).toContainText('card 4'); expect(await saved(page, site.key)).toEqual({ ...JSON.parse(samples[6]), schema: 7 });
+  await site.open(page, { [site.key]: samples[7] }); await site.ready(page); site.publish(NEXT); site.edit('model.js', 'const SCHEMA = 7', 'const SCHEMA = 8'); site.edit('model.js', 'migrations: {', "migrations: { 8: () => { throw new Error('A mistake'); },"); await look(page); await bar(page).getByRole('button', { name: 'Update now' }).click();
+  await expect(page.getByRole('heading', { name: 'Your progress needs attention' })).toBeVisible(); expect(await page.evaluate(k => localStorage.getItem(k), site.key)).toBe(samples[7]);
+  site.edit('version.js', `version: '${NEXT}'`, "version: '99.1.1'"); site.edit('version.js', 'notes: [', "notes: [\n    { version: '99.1.1', date: 'January 2, 2027', main: 'Fixed.', items: ['Fixed.'] },"); site.edit('model.js', "8: () => { throw new Error('A mistake'); }", '8: old => ({ ...old, schema: 8 })'); await look(page); await bar(page).getByRole('button', { name: 'Update now' }).click();
+  await expect(page.locator('[data-do="resume"]')).toContainText('card 4'); expect(await saved(page, site.key)).toEqual({ ...JSON.parse(samples[7]), schema: 8 });
 });
 
 test('an update that fails to download is dropped, the old version keeps working, and it tries again', async ({ page, context, site, errors }) => {

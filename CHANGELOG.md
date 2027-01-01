@@ -2,6 +2,11 @@
 
 What changed in each version, for developers. People see the notes in `version.js`.
 
+## [1.10.0] - 2027-01-01
+
+### Added
+- Number range, chosen separately for counting, addition and subtraction: up to 10, 20, 50 or 100. Saved information is now shape 7, upgraded with nothing lost.
+
 ## [1.9.1] - 2027-01-01
 
 ### Fixed

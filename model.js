@@ -2,7 +2,7 @@
 /* What the app remembers, and the rules that make counting cards. No screen code in here.
    Raise "schema" every time the saved shape changes, and add a step to "migrations". Never edit an old step. */
 self.Model = (() => {
-  const SCHEMA = 6, SET = 5, SIZES = [5, 10, 15], MOST = 10, LONG = 60; // the smallest set, and the sizes to choose from; reminders, and their length
+  const SCHEMA = 7, SET = 5, SIZES = [5, 10, 15], MOST = 10, LONG = 60; // the smallest set, and the sizes to choose from; reminders, and their length
   const LEVELS = [
     { id: 1, name: 'Count things', about: 'Up to 20' },
     { id: 2, name: 'Count forward', about: 'Up to 20' },
@@ -23,6 +23,14 @@ self.Model = (() => {
     { id: 17, name: 'Find the coin', about: 'Hear its name, tap it' },
     { id: 18, name: 'What it’s worth', about: 'Type the cents' }
   ];
+  // The number ranges to choose from. For counting, 0 means the usual numbers. Adding and taking away start at 100, which is everything.
+  const RANGES = { count: [0, 10, 20, 50, 100], add: [10, 20, 50, 100], sub: [10, 20, 50, 100] };
+  const kindOf = level => (level > 15 ? 'coins' : level > 10 ? 'sub' : level > 5 ? 'add' : 'count');
+  // The smallest range each level can be practiced in. The rest work from 10.
+  const LEAST = { 5: 20, 7: 20, 8: 50, 9: 50, 10: 50, 12: 20, 13: 50, 14: 50, 15: 50 };
+  const fits = (level, max) => level > 15 || max === 0 || max >= (LEAST[level] ?? 10);
+  const THINGS = 50; // the most blocks to count on one card
+
   const isObject = x => !!x && typeof x === 'object' && !Array.isArray(x);
   const isCount = (x, most = 1e6) => Number.isInteger(x) && x >= 0 && x <= most;
 
@@ -109,17 +117,23 @@ self.Model = (() => {
   }
 
   // A card is: the kind, the numbers shown (null is the blank), the answer, and the step between numbers.
-  function card(level, pick) {
-    if (level > 10) return subtraction(level, pick);
-    if (level > 5) return addition(level, pick);
-    if (level === 1) { const n = pick(1, 20); return { kind: 'things', answer: n }; }
+  // max is the chosen range, or 0 for the usual numbers.
+  function card(level, pick, max) {
+    if (level > 5) {
+      const make = level > 10 ? subtraction : addition, biggest = c => (level > 10 ? c.a : c.answer);
+      let next = make(level, pick);
+      while (max && max < 100 && biggest(next) > max) next = make(level, pick);
+      return next;
+    }
+    if (level === 1) { const n = pick(1, max ? Math.min(max, THINGS) : 20); return { kind: 'things', answer: n }; }
     let step = 1;
     if (level === 3) step = -1;
     if (level === 4) step = pick(0, 1) ? 1 : -1;
-    if (level === 5) step = [2, 5, 10][pick(0, 2)];
+    const steps = [2, 5, 10].filter(s => !max || s * 3 <= max);
+    if (level === 5) step = steps[pick(0, steps.length - 1)];
     let start;
-    if (level === 5) start = step * pick(0, 7);
-    else start = step > 0 ? pick(1, 17) : pick(4, 20);
+    if (level === 5) start = step * pick(0, max ? Math.min(7, Math.floor(max / step) - 3) : 7);
+    else start = step > 0 ? pick(1, max ? max - 3 : 17) : pick(4, max || 20);
     const row = [0, 1, 2, 3].map(i => start + step * i);
     const blank = level === 4 ? pick(1, 3) : 3;
     const answer = row[blank];
@@ -128,12 +142,14 @@ self.Model = (() => {
   }
 
   // The cards for one set, all different (coins come round again). The same seed gives the same first cards at any size.
-  function cards(level, seed, size = SET) {
+  // A small range can run out of different cards, so after many tries one may come round again.
+  function cards(level, seed, size = SET, max = 0) {
     const pick = picker(seed), list = [], seen = new Set();
+    let tries = 0;
     if (level > 15) return coinSet(level, pick, size);
     while (list.length < size) {
-      const next = card(level, pick), key = JSON.stringify(next);
-      if (!seen.has(key)) { seen.add(key); list.push(next); }
+      const next = card(level, pick, max), key = JSON.stringify(next);
+      if (!seen.has(key) || ++tries > 200) { seen.add(key); list.push(next); tries = 0; }
     }
     return list;
   }
@@ -145,20 +161,20 @@ self.Model = (() => {
   }
 
   // One more card like the one at "at", for after a set. A coin card asks about the same coin, seen again.
-  function similar(level, seed, at, size = SET) {
-    const set = cards(level, seed, size), missed = set[at];
+  function similar(level, seed, at, size = SET, max = 0) {
+    const set = cards(level, seed, size, max), missed = set[at];
     if (missed.kind === 'coin') return { ...missed, side: missed.side === 'front' ? 'back' : 'front', order: [...missed.order].reverse() };
     const pick = picker(seed + at + 1), seen = new Set(set.map(c => JSON.stringify(c)));
-    let next = card(level, pick);
-    while (seen.has(JSON.stringify(next))) next = card(level, pick);
+    let next = card(level, pick, max);
+    for (let tries = 0; tries < 200 && seen.has(JSON.stringify(next)); tries++) next = card(level, pick, max);
     return next;
   }
 
   const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
-  const fresh = () => ({ schema: SCHEMA, mode: 'guide', voice: true, done: Object.fromEntries(LEVELS.map(l => [l.id, 0])), set: 15, place: null, reminders: [] });
+  const fresh = () => ({ schema: SCHEMA, mode: 'guide', voice: true, done: Object.fromEntries(LEVELS.map(l => [l.id, 0])), set: 15, place: null, reminders: [], range: { count: 0, add: 100, sub: 100 } });
 
   return {
-    id: APP.id, schema: SCHEMA, SET, SIZES, LEVELS, cards, columns, borrowing, problem, COINS, newSeed, fresh, warmup, similar, MOST, LONG,
+    id: APP.id, schema: SCHEMA, SET, SIZES, LEVELS, RANGES, kindOf, fits, THINGS, cards, columns, borrowing, problem, COINS, newSeed, fresh, warmup, similar, MOST, LONG,
     schemaOf: value => value?.schema,
     migrations: {
       // Shape 2 adds a count for each of the five kinds of addition.
@@ -170,7 +186,9 @@ self.Model = (() => {
       // Shape 5 adds the person's own break reminders, and the extra card that follows a missed one.
       5: old => ({ ...old, schema: 5, place: old.place && { ...old.place, again: null }, reminders: [] }),
       // Shape 6 adds how many cards make a set. A set already under way stays at five.
-      6: old => ({ ...old, schema: 6, set: 15, place: old.place && { ...old.place, size: 5 } })
+      6: old => ({ ...old, schema: 6, set: 15, place: old.place && { ...old.place, size: 5 } }),
+      // Shape 7 adds a number range for counting, adding and taking away. A set already under way keeps its usual numbers.
+      7: old => ({ ...old, schema: 7, place: old.place && { ...old.place, max: 0 }, range: { count: 0, add: 100, sub: 100 } })
     },
 
     /* Checks everything, and builds a new clean object with only the parts we know. It throws when something is wrong. */
@@ -182,12 +200,15 @@ self.Model = (() => {
       let place = null;
       if (value.place !== null) {
         const p = value.place;
-        if (!isObject(p) || !LEVELS.some(l => l.id === p.level) || !isCount(p.seed, 0xFFFFFFFF) || !SIZES.includes(p.size) || !isCount(p.at, p.size) || !(p.again === null || isCount(p.again, p.size - 1)) || (p.at === p.size && p.again === null)) wrong();
-        place = { level: p.level, seed: p.seed, at: p.at, again: p.again, size: p.size };
+        if (!isObject(p) || !LEVELS.some(l => l.id === p.level) || !isCount(p.seed, 0xFFFFFFFF) || !SIZES.includes(p.size) || !isCount(p.at, p.size) || !(p.again === null || isCount(p.again, p.size - 1)) || (p.at === p.size && p.again === null) || !(p.max === 0 || RANGES[kindOf(p.level)]?.includes(p.max)) || !fits(p.level, p.max)) wrong();
+        place = { level: p.level, seed: p.seed, at: p.at, again: p.again, size: p.size, max: p.max };
       }
       const list = value.reminders;
       if (!Array.isArray(list) || list.length > MOST || !list.every(r => typeof r === 'string' && r.trim() && r.length <= LONG)) wrong();
-      return { schema: SCHEMA, mode: value.mode, voice: value.voice, done, set: value.set, place, reminders: [...list] };
+      if (!isObject(value.range)) wrong();
+      const range = {};
+      for (const [kind, choices] of Object.entries(RANGES)) { if (!choices.includes(value.range[kind])) wrong(); range[kind] = value.range[kind]; }
+      return { schema: SCHEMA, mode: value.mode, voice: value.voice, done, set: value.set, place, reminders: [...list], range };
     }
   };
 })();
