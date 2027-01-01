@@ -26,5 +26,5 @@ test('the tens blocks are labeled and cut into ten', async ({ page, site }) => {
   await expect(page.locator('.tenslabel')).toHaveCount(0); // the ones come first
   await page.locator('[data-do="key"][data-n="1"]').click(); await page.locator('[data-do="key"][data-n="3"]').click(); await page.getByRole('button', { name: 'Check' }).click();
   await expect(page.locator('.tenslabel')).toHaveText('Tens: each tall block is ten');
-  expect(await page.locator('.rods i').first().evaluate(e => getComputedStyle(e).backgroundImage)).toContain('repeating-linear-gradient');
+  expect(await page.locator('.rods button').first().evaluate(e => getComputedStyle(e).backgroundImage)).toContain('repeating-linear-gradient');
 });

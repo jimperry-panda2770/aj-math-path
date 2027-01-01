@@ -3,6 +3,11 @@
 // Every version in version.js needs a list here. Each line: a short id that never changes, what to do, and what should happen.
 // Words in <b> are names on the screen, exactly as shown. This file is public: never put names or private details in it.
 APP.tests = {
+  '1.6.0': [
+    ['count-on', 'With <b>Guide me</b>, use <b>Solve It With Me</b> for 3 plus 5, then tap each shaded block.', 'The first 3 are already numbered, and the taps count 4 up to 8.'],
+    ['count-down', 'With <b>Guide me</b>, solve 8 take away 3 and tap each shaded block.', 'Blocks fade as you count down to 5.'],
+    ['count-any', 'Choose <b>Let me try</b> and tap the blocks of an addition in any order.', 'Each block is numbered in the order you tapped it.']
+  ],
   '1.5.0': [
     ['coin-photos', 'Choose <b>Coins</b>, then open a card and tap <b>Show me</b>.', 'The four coins are photos, upright and clear, with the dime smallest and the quarter largest.'],
     ['coin-colors', 'Look at the penny beside the other three.', 'Only the penny looks copper. The others look silver.']
