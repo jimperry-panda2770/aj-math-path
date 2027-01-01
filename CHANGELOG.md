@@ -2,6 +2,11 @@
 
 What changed in each version, for developers. People see the notes in `version.js`.
 
+## [1.11.0] - 2027-01-01
+
+### Added
+- “How many in one?” coin practice. Saved information is now shape 8, which adds its count.
+
 ## [1.10.0] - 2027-01-01
 
 ### Added

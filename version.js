@@ -6,7 +6,7 @@ self.APP = {
   // Names the saved information on people's phones. Once an app is published, NEVER change it, or they lose sight of their data.
   id: 'aj-math-path',
   name: 'AJ Math Path',
-  version: '1.10.0',
+  version: '1.11.0',
   // The template version this app was last matched with. The update-from-template skill changes it.
   template: '1.5.1',
   url: 'https://jimperry-panda2770.github.io/aj-math-path/',
@@ -39,6 +39,10 @@ self.APP = {
   testing: true,
 
   notes: [
+    { version: '1.11.0', date: 'January 1, 2027', main: 'A new coin practice: How many in one?', items: [
+      'Such as how many pennies are in a nickel, or quarters in a dollar.',
+      'Get help, and see the coins to count.'
+    ] },
     { version: '1.10.0', date: 'January 1, 2027', main: 'Choose how big the numbers get.', items: [
       'Menu, then Number range: one range each for counting, addition and subtraction.',
       'Nothing changes until you pick one.'

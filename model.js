@@ -2,7 +2,7 @@
 /* What the app remembers, and the rules that make counting cards. No screen code in here.
    Raise "schema" every time the saved shape changes, and add a step to "migrations". Never edit an old step. */
 self.Model = (() => {
-  const SCHEMA = 7, SET = 5, SIZES = [5, 10, 15], MOST = 10, LONG = 60; // the smallest set, and the sizes to choose from; reminders, and their length
+  const SCHEMA = 8, SET = 5, SIZES = [5, 10, 15], MOST = 10, LONG = 60; // the smallest set, and the sizes to choose from; reminders, and their length
   const LEVELS = [
     { id: 1, name: 'Count things', about: 'Up to 20' },
     { id: 2, name: 'Count forward', about: 'Up to 20' },
@@ -21,7 +21,8 @@ self.Model = (() => {
     { id: 15, name: 'Bigger numbers', about: 'Up to 99' },
     { id: 16, name: 'Name the coin', about: 'See it, pick its name' },
     { id: 17, name: 'Find the coin', about: 'Hear its name, tap it' },
-    { id: 18, name: 'What it’s worth', about: 'Type the cents' }
+    { id: 18, name: 'What it’s worth', about: 'Type the cents' },
+    { id: 19, name: 'How many in one?', about: 'Such as pennies in a nickel' }
   ];
   // The number ranges to choose from. For counting, 0 means the usual numbers. Adding and taking away start at 100, which is everything.
   const RANGES = { count: [0, 10, 20, 50, 100], add: [10, 20, 50, 100], sub: [10, 20, 50, 100] };
@@ -110,6 +111,21 @@ self.Model = (() => {
     return all.slice(0, size).map(coin => ({ kind: 'coin', ask, coin, side: pick(0, 1) ? 'back' : 'front', order: shuffle(ids), answer: ask === 'value' ? COINS.find(c => c.id === coin).cents : coin }));
   }
 
+  // How many of one coin make another, or make a dollar. Only pairs that come out even.
+  const PAIRS = [['penny', 'nickel'], ['penny', 'dime'], ['nickel', 'dime'], ['penny', 'quarter'], ['nickel', 'quarter'], ['penny', 'dollar'], ['nickel', 'dollar'], ['dime', 'dollar'], ['quarter', 'dollar']];
+  const centsOf = id => (id === 'dollar' ? 100 : COINS.find(c => c.id === id).cents);
+  // Every question comes up before any comes round again, and never twice in a row.
+  function manySet(pick, size) {
+    const all = [];
+    while (all.length < size) {
+      const round = PAIRS.map((_, i) => i);
+      for (let i = round.length - 1; i > 0; i--) { const j = pick(0, i); [round[i], round[j]] = [round[j], round[i]]; }
+      if (round[0] === all.at(-1)) [round[0], round[1]] = [round[1], round[0]];
+      all.push(...round);
+    }
+    return all.slice(0, size).map(i => { const [small, big] = PAIRS[i]; return { kind: 'many', small, big, answer: centsOf(big) / centsOf(small) }; });
+  }
+
   // A problem the person typed: numbers from 0 to 99. It is never saved. Gives nothing back if it can't be worked.
   function problem(a, op, b) {
     if (!isCount(a, 99) || !isCount(b, 99) || (op === 'sub' && b > a)) return null;
@@ -146,6 +162,7 @@ self.Model = (() => {
   function cards(level, seed, size = SET, max = 0) {
     const pick = picker(seed), list = [], seen = new Set();
     let tries = 0;
+    if (level === 19) return manySet(pick, size);
     if (level > 15) return coinSet(level, pick, size);
     while (list.length < size) {
       const next = card(level, pick, max), key = JSON.stringify(next);
@@ -163,6 +180,7 @@ self.Model = (() => {
   // One more card like the one at "at", for after a set. A coin card asks about the same coin, seen again.
   function similar(level, seed, at, size = SET, max = 0) {
     const set = cards(level, seed, size, max), missed = set[at];
+    if (missed.kind === 'many') return { ...missed };
     if (missed.kind === 'coin') return { ...missed, side: missed.side === 'front' ? 'back' : 'front', order: [...missed.order].reverse() };
     const pick = picker(seed + at + 1), seen = new Set(set.map(c => JSON.stringify(c)));
     let next = card(level, pick, max);
@@ -188,7 +206,9 @@ self.Model = (() => {
       // Shape 6 adds how many cards make a set. A set already under way stays at five.
       6: old => ({ ...old, schema: 6, set: 15, place: old.place && { ...old.place, size: 5 } }),
       // Shape 7 adds a number range for counting, adding and taking away. A set already under way keeps its usual numbers.
-      7: old => ({ ...old, schema: 7, place: old.place && { ...old.place, max: 0 }, range: { count: 0, add: 100, sub: 100 } })
+      7: old => ({ ...old, schema: 7, place: old.place && { ...old.place, max: 0 }, range: { count: 0, add: 100, sub: 100 } }),
+      // Shape 8 adds a count for "How many in one?".
+      8: old => ({ ...old, schema: 8, done: { ...old.done, 19: 0 } })
     },
 
     /* Checks everything, and builds a new clean object with only the parts we know. It throws when something is wrong. */

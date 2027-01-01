@@ -19,13 +19,14 @@ test('the similar card is new, of the same kind, and the same every time', () =>
     assert.deepEqual(next, plain(Model.similar(id, seed, at)));
     assert.equal(next.kind, cards[at].kind);
     if (next.kind === 'coin') assert.equal(next.coin, cards[at].coin);
+    else if (next.kind === 'many') assert.deepEqual(next, cards[at]); // there are only nine questions, so the missed one comes again
     else assert.ok(!cards.some(c => JSON.stringify(c) === JSON.stringify(next)), `level ${id} seed ${seed}`);
   }
 });
 test('every older shape gains an empty list of reminders and no extra card', () => {
   for (const [shape, text] of Object.entries(samples).filter(([n]) => Number(n) < Model.schema)) {
     const old = JSON.parse(text), { status, state } = read(text), now = plain(state);
-    assert.equal(status, 'upgraded', shape); assert.equal(now.schema, 7); assert.equal(now.set, 15);
+    assert.equal(status, 'upgraded', shape); assert.equal(now.schema, 8); assert.equal(now.set, 15);
     assert.deepEqual(now.reminders, old.reminders ?? []); assert.deepEqual(now.place, { ...old.place, again: null, size: 5, max: 0 });
     for (const [id, n] of Object.entries(old.done)) assert.equal(now.done[id], n);
     assert.equal(now.mode, old.mode); assert.equal(now.voice, old.voice);

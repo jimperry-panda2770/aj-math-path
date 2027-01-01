@@ -89,7 +89,7 @@
   function startCard() { col = 0; typed = ''; misses = 0; shown = 0; picked = []; nudge = ''; coins = false; told = borrowed(current()); screen = 'card'; drawCard(); aloud(spoken(current())); $('h1').focus(); }
 
   // The question and what goes with it. A coin card in Guide me reads its description too.
-  const spoken = card => `${question(card)} ${card.kind === 'coin' && state.mode === 'guide' ? hintFor(card) : told}`;
+  const spoken = card => `${question(card)} ${['coin', 'many'].includes(card.kind) && state.mode === 'guide' ? hintFor(card) : told}`;
   ACTIONS.hear = () => { if (!Kit.speak(`${question(current())} ${$('.note').textContent}`)) toast('This device has no voice stored for reading.'); };
 
   // What to say when the column being worked has to borrow.
@@ -112,6 +112,16 @@
     return `<img class="coin" src="coin-${id}-${side}.png" width="${size}" height="${size}" alt="">`;
   }
   const chart = side => `<ul class="coinchart">${Model.COINS.map(c => `<li>${coin(c.id, side, true)}<b>${c.name}</b><span>${worth(c.id)}</span></li>`).join('')}</ul>`;
+  /* "How many in one?" A dollar is shown as a plain tag, not a picture of money. */
+  const MANY = { penny: 'pennies', nickel: 'nickels', dime: 'dimes', quarter: 'quarters' };
+  const oneOf = id => (id === 'dollar' ? '<span class="dollar">$1</span>' : coin(id, 'front'));
+  const centsIn = id => (id === 'dollar' ? '100 cents' : worth(id));
+  // The small coins that make the big one, to count. Too many to draw past 25.
+  const heap = card => (card.answer > 25 ? '' : `<p class="heap" role="img" aria-label="${card.answer} ${MANY[card.small]}">${coin(card.small, 'front', true).repeat(card.answer)}</p>`);
+  function manyCard(card, helping) {
+    const named = id => `<span>${oneOf(id)}<b>${id === 'dollar' ? 'Dollar' : Model.COINS.find(c => c.id === id).name}</b></span>`;
+    return `<div class="pairup">${named(card.small)}<span class="into">in</span>${named(card.big)}</div>${helping ? heap(card) : ''}${coins ? chart('front') : ''}`;
+  }
   function coinCard(card) { // the four coins with names and worth stay tucked away until asked for
     if (card.ask === 'find') return `<div class="choices coins">${card.order.map(id => `<button type="button" data-do="pick" data-coin="${id}" aria-label="${LOOKS[id].says}">${coin(id, card.side)}</button>`).join('')}</div>${coins ? chart(card.side) : ''}`;
     return `<p class="shown" role="img" aria-label="${LOOKS[card.coin].says}">${coin(card.coin, card.side)}</p>${coins ? chart(card.side) : ''}${card.ask === 'name' ? `<div class="choices">${card.order.map(id => `<button class="btn" type="button" data-do="pick" data-coin="${id}">${Model.COINS.find(c => c.id === id).name}</button>`).join('')}</div>` : ''}`;
@@ -119,6 +129,7 @@
 
   // The words for a card.
   function question(card) {
+    if (card.kind === 'many') return `How many ${MANY[card.small]} are in a ${card.big}?`;
     if (card.kind === 'coin') return card.ask === 'find' ? `Tap the ${coinName(card.coin)}.` : card.ask === 'name' ? 'What is this coin called?' : 'How many cents is this coin worth?';
     if (card.kind === 'sub') {
       const step = card.steps[col], [from, less] = step.parts;
@@ -133,7 +144,7 @@
     const way = card.step > 0 ? `Count forward by ${card.step}` : 'Count backward by 1';
     return `${way}. What number is missing?`;
   }
-  const hintFor = card => card.kind === 'coin' ? LOOKS[card.coin].hint : card.kind === 'things' ? 'Tap the blocks one at a time. The last number you hear is how many.' : `Each number is ${Math.abs(card.step)} ${card.step > 0 ? 'more' : 'less'} than the one before it.`;
+  const hintFor = card => card.kind === 'many' ? `A ${card.big} is ${centsIn(card.big)}. A ${card.small} is ${centsIn(card.small)}. Count by ${Model.COINS.find(c => c.id === card.small).cents}s until you reach ${card.big === 'dollar' ? 100 : Model.COINS.find(c => c.id === card.big).cents}.` : card.kind === 'coin' ? LOOKS[card.coin].hint : card.kind === 'things' ? 'Tap the blocks one at a time. The last number you hear is how many.' : `Each number is ${Math.abs(card.step)} ${card.step > 0 ? 'more' : 'less'} than the one before it.`;
 
   /* What is being typed shows in the sum as it goes, dashed until it's checked. The first digit appears in the answer.
      When a second one is typed in a column that carries on, the first slides up to the next column. */
@@ -247,7 +258,10 @@
     const helping = guide || shown > 0 || misses >= 2, reveal = misses >= 3;
     const step = card.steps ? card.steps[col] : null, answer = step ? step.total : card.answer;
     const tapping = card.kind === 'coin' && card.ask !== 'value'; // answered by tapping, not typing
-    const picture = card.kind === 'coin'
+    const money = card.kind === 'coin' || card.kind === 'many';
+    const picture = card.kind === 'many'
+      ? manyCard(card, misses >= 2)
+      : card.kind === 'coin'
       ? coinCard(card)
       : step
       ? `${stepList(card)}${paper(card)}${groups(step, card.kind, guide, stepsShown())}${helping ? hops(step) : ''}`
@@ -255,14 +269,14 @@
       ? blockGrid(card, guide)
       : `<p class="row">${card.row.map(n => `<span>${n ?? (typed || '?')}</span>`).join('')}</p>${helping ? line(card) : ''}`;
     const hint = !step ? hintFor(card) : card.kind === 'sub' ? `Start at ${step.parts[0]} and count back ${step.parts[1]}.` : `Start at ${step.parts[0]} and count on ${step.total - step.parts[0]} more.`;
-    const note = reveal ? (tapping ? `It’s the ${coinName(card.coin)}. Tap it to go on.` : `It’s ${answer}. Type ${answer}, then tap Check.`) : misses === 2 ? (card.kind === 'coin' ? 'Not yet. Look at the four coins.' : card.kind === 'things' ? 'Not yet. Count the blocks together.' : 'Not yet. Tap Show me and follow the number line.') : misses === 1 ? `Not yet. ${hint}` : told || (guide ? hint : '');
+    const note = reveal ? (tapping ? `It’s the ${coinName(card.coin)}. Tap it to go on.` : `It’s ${answer}. Type ${answer}, then tap Check.`) : misses === 2 ? (card.kind === 'many' ? 'Not yet. Count the coins one at a time, or tap See the coins.' : card.kind === 'coin' ? 'Not yet. Look at the four coins.' : card.kind === 'things' ? 'Not yet. Count the blocks together.' : 'Not yet. Tap Show me and follow the number line.') : misses === 1 ? `Not yet. ${hint}` : told || (guide ? hint : '');
     main.innerHTML = `${header()}<main id="main" class="card">${title(warm ? 'Warm up' : own ? 'Solve It With Me' : Model.LEVELS[state.place.level - 1].name)}
-      ${own ? '' : `<p class="soft">${warm ? `Warm-up ${warm.at + 1} of ${warm.deck.length}` : state.place.at < state.place.size ? `Card ${state.place.at + 1} of ${state.place.size}` : 'One more like an earlier one'}</p>`}<div class="asked"><p>${question(card)}</p><button class="rd" type="button" data-do="hear" aria-label="Hear the question again">${icon('aloud')}</button></div>${card.kind === 'coin' ? `<p class="note" role="status">${nudge || note}</p>` : ''}${picture}
-      ${card.kind === 'coin' ? '' : `<p class="note" role="status">${nudge || note}</p>`}
+      ${own ? '' : `<p class="soft">${warm ? `Warm-up ${warm.at + 1} of ${warm.deck.length}` : state.place.at < state.place.size ? `Card ${state.place.at + 1} of ${state.place.size}` : 'One more like an earlier one'}</p>`}<div class="asked"><p>${question(card)}</p><button class="rd" type="button" data-do="hear" aria-label="Hear the question again">${icon('aloud')}</button></div>${money ? `<p class="note" role="status">${nudge || note}</p>` : ''}${picture}
+      ${money ? '' : `<p class="note" role="status">${nudge || note}</p>`}
       ${tapping ? '' : `<output class="answer ${step ? 'sr' : ''}" aria-label="Your answer">${typed || '&nbsp;'}</output>
       <p class="fixline ${typed ? '' : 'unused'}">Wrong number? Tap <b>Erase one</b>.</p>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-do="key" data-n="${n}">${n}</button>`).join('')}${eraseKey('erase1')}<button type="button" data-do="key" data-n="0">0</button><button type="button" class="go" data-do="checkit">Check</button></div>`}
-      <div class="pair">${card.kind === 'things' ? button('countone', 'Count with me') : card.kind === 'coin' ? button('coins', coins ? 'Hide the coins' : 'See the coins') : button('showme', 'Show me')}${button('home', 'Stop for now')}</div></main>`;
+      <div class="pair">${card.kind === 'things' ? button('countone', 'Count with me') : money ? button('coins', coins ? 'Hide the coins' : 'See the coins') : button('showme', 'Show me')}${button('home', 'Stop for now')}</div></main>`;
   }
 
   // Guide me shades the one block to tap next. Let me try takes any order. Either way the number goes on the block that was counted.
@@ -372,7 +386,7 @@
   // The card is answered: count it, then show what was right until Next is tapped, so nothing is rushed.
   function finish(card) {
     if (own) { drawSolved(); return; }
-    const words = card.kind === 'coin' ? `Yes, that’s a ${coinName(card.coin)}. It’s worth ${worth(card.coin)}.` : card.kind === 'things' ? `Yes, there are ${card.answer}.` : !card.steps ? `Yes, ${card.answer} is the missing number.` : card.kind === 'sub' ? `Yes, ${card.a} take away ${card.b} leaves ${card.answer}.` : `Yes, ${card.a} plus ${card.b} makes ${card.answer}.`;
+    const words = card.kind === 'many' ? `Yes, there are ${card.answer} ${MANY[card.small]} in a ${card.big}.` : card.kind === 'coin' ? `Yes, that’s a ${coinName(card.coin)}. It’s worth ${worth(card.coin)}.` : card.kind === 'things' ? `Yes, there are ${card.answer}.` : !card.steps ? `Yes, ${card.answer} is the missing number.` : card.kind === 'sub' ? `Yes, ${card.a} take away ${card.b} leaves ${card.answer}.` : `Yes, ${card.a} plus ${card.b} makes ${card.answer}.`;
     if (warm) {
       praise = { card, words, level: 'Warm up', then: () => { if (++warm.at < warm.deck.length) startCard(); else { ACTIONS.home(); toast('Warmed up. Pick a practice when you’re ready.'); } } };
     } else {
@@ -390,7 +404,7 @@
   function drawPraise() {
     screen = 'praise';
     const { card, words, level } = praise;
-    const picture = card.kind === 'coin' ? `<p class="shown" role="img" aria-label="${LOOKS[card.coin].says}">${coin(card.coin, card.side)}</p>`
+    const picture = card.kind === 'many' ? manyCard(card, true) : card.kind === 'coin' ? `<p class="shown" role="img" aria-label="${LOOKS[card.coin].says}">${coin(card.coin, card.side)}</p>`
       : card.steps ? paper(card, true)
       : card.kind === 'row' ? `<p class="row">${card.row.map(n => `<span>${n ?? card.answer}</span>`).join('')}</p>` : `<div class="blocks ${card.answer > 10 ? 'many' : ''}">${Array.from({ length: card.answer }, (_, i) => `<span>${i + 1}</span>`).join('')}</div>`;
     main.innerHTML = `${header()}<main id="main" class="card praise">${title(level)}<p class="well" role="status">${words}</p>${picture}${button('next', 'Next', 'main wide')}${button('home', 'Stop for now', 'wide')}</main>`;
@@ -523,7 +537,7 @@
     ['Counting practice', ['Choose <b>Counting</b>. Then choose <b>Guide me</b> to see help first, or <b>Let me try</b> to work on your own. Then pick a kind of counting.', 'Type with the big number buttons and tap <b>Check</b>. <b>Show me</b> and <b>Count with me</b> go one step for each tap.']],
     ['Addition', ['Choose <b>Addition</b> on the first screen. Bigger numbers are added one column at a time, starting on the right.', 'When a column makes ten or more, the app carries the 1 for you to see.', 'Tap the blocks to count. With <b>Guide me</b>, tap the shaded one each time. With <b>Let me try</b>, tap in any order.']],
     ['Subtraction', ['Choose <b>Subtraction</b> on the first screen. What’s left is called the difference.', 'When the top number is too small, the app borrows a ten and shows where it came from.', 'Tap the blocks to count. With <b>Guide me</b>, tap the shaded one each time. With <b>Let me try</b>, tap in any order.']],
-    ['Coins', ['Choose <b>Coins</b> on the first screen. <b>See the coins</b> puts all four side by side with their names and worth.', 'The pictures are photos of real coins, sized to match each other. Coins from other years can look a little different. Practice with real coins too.']],
+    ['Coins', ['Choose <b>Coins</b> on the first screen. <b>See the coins</b> puts all four side by side with their names and worth. <b>How many in one?</b> asks how many of one coin make another, or make a dollar.', 'The pictures are photos of real coins, sized to match each other. Coins from other years can look a little different. Practice with real coins too.']],
     ['Solve It With Me', ['Type any two numbers up to 99, choose <b>Addition (+)</b> or <b>Subtraction (−)</b>, then tap <b>Start</b>. The app coaches you; it doesn’t just give the answer. When you finish, your sum stays on the screen with each column written out.', 'Your own problems are not saved.']],
     ['Warm up and check-in', ['On the first screen you can say how today is going. It only changes what’s suggested, and isn’t saved.', '<b>Warm up</b> is three easy counting cards that don’t count toward your progress.']],
     ['Number range', ['Choose <b>Menu</b>, then <b>Number range</b>, to set the biggest number for counting, addition and subtraction, each on its own.', 'Some practices need a bigger range, and are hidden until you choose one. Count things stops at 50 blocks.', 'A smaller range also limits <b>Solve It With Me</b>.']],

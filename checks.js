@@ -3,6 +3,10 @@
 // Every version in version.js needs a list here. Each line: a short id that never changes, what to do, and what should happen.
 // Words in <b> are names on the screen, exactly as shown. This file is public: never put names or private details in it.
 APP.tests = {
+  '1.11.0': [
+    ['how-many', 'Choose <b>Coins</b>, then <b>How many in one?</b>', 'Each question has a whole-number answer, and typing it works.'],
+    ['how-many-help', 'Answer one wrong twice, where the answer is 25 or less.', 'The small coins appear so you can count them.']
+  ],
   '1.10.0': [
     ['range-pick', 'Open <b>Menu</b>, then <b>Number range</b>, and pick 10 under <b>Addition</b>. Then choose <b>Addition</b>.', 'Only <b>Add to 10</b> shows, and its cards never go above 10.'],
     ['range-count', 'Pick 50 under <b>Counting</b>, then try <b>Count things</b>.', 'There are up to 50 blocks, and they are easy enough to tap.'],
