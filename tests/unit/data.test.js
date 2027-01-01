@@ -5,7 +5,7 @@ const { FakeStorage, load, plain } = require('./helpers.js'), samples = require(
 
 const { Data, Model } = load('version.js', 'data.js', 'model.js'), KEY = `${Model.id}.data`;
 const make = (storage, model = Model) => { let clock = 1767000000000; return Data.create(model, { storage, now: () => clock++, appVersion: '1.0.0' }); };
-const good = () => JSON.parse(samples[6]);
+const good = () => JSON.parse(samples[7]);
 const upgraded = () => ({ ...good(), reminders: [] }); // an older shape arrives with no reminders
 const more = (n = 1) => ({ ...good(), done: { ...good().done, 1: n } });
 const code = expected => error => { assert.equal(error.code, expected, `${error.code}: ${error.message}`); return true; };
@@ -16,7 +16,7 @@ test('a new phone starts fresh, and nothing is written until something is saved'
 });
 
 test('saved progress comes back exactly as it was', () => {
-  const storage = new FakeStorage({ [KEY]: samples[6] }), data = make(storage), { status, state } = data.load();
+  const storage = new FakeStorage({ [KEY]: samples[7] }), data = make(storage), { status, state } = data.load();
   assert.equal(status, 'ok'); assert.deepEqual(plain(state), good()); assert.equal(storage.writes, 0, 'opening the app changes nothing');
   assert.equal(data.save(state), true); assert.deepEqual(plain(make(storage).load().state), good());
 });
@@ -40,12 +40,12 @@ test('storage that is switched off is reported, not mistaken for a new phone', (
 });
 
 test('a full phone keeps the last good save', () => {
-  const storage = new FakeStorage({ [KEY]: samples[6] }), data = make(storage); data.load(); storage.failOn = () => true;
-  assert.equal(data.save(more(9)), false); assert.equal(storage.getItem(KEY), samples[6]);
+  const storage = new FakeStorage({ [KEY]: samples[7] }), data = make(storage); data.load(); storage.failOn = () => true;
+  assert.equal(data.save(more(9)), false); assert.equal(storage.getItem(KEY), samples[7]);
 });
 
 test('a backup brings back the same progress, and a changed file is refused', () => {
-  const first = make(new FakeStorage({ [KEY]: samples[6] })), file = first.backup(first.load().state);
+  const first = make(new FakeStorage({ [KEY]: samples[7] })), file = first.backup(first.load().state);
   const storage = new FakeStorage(), second = make(storage); second.load(); second.replace(second.readBackup(file).state);
   assert.deepEqual(plain(make(storage).load().state), good());
   assert.throws(() => second.readBackup(file.slice(0, -2)), code('incomplete'));
@@ -53,7 +53,7 @@ test('a backup brings back the same progress, and a changed file is refused', ()
 
 test('only the three newest copies are kept, and other apps are never touched', () => {
   const others = { 'chore-jar.look': 'C', [`${Model.id}-two.data`]: 'A' };
-  const storage = new FakeStorage({ [KEY]: samples[6], ...others }), data = make(storage); data.load();
+  const storage = new FakeStorage({ [KEY]: samples[7], ...others }), data = make(storage); data.load();
   for (let i = 0; i < 6; i++) data.replace(more(i));
   assert.equal(data.copies().length, 3); data.eraseEverything(); assert.deepEqual(storage.snapshot(), others);
 });
@@ -72,16 +72,16 @@ test('progress from shape 2 gains the subtraction counts and keeps everything el
 
 test('progress from shape 3 gains the coin counts and keeps everything else', () => {
   const storage = new FakeStorage({ [KEY]: samples[3] }), { status, state } = make(storage).load(), old = JSON.parse(samples[3]);
-  assert.equal(status, 'upgraded'); assert.deepEqual(plain(state), { ...old, schema: 6, done: { ...old.done, 16: 0, 17: 0, 18: 0 }, set: 15, place: { ...old.place, again: null, size: 5 }, reminders: [] });
+  assert.equal(status, 'upgraded'); assert.deepEqual(plain(state), { ...old, schema: 7, done: { ...old.done, 16: 0, 17: 0, 18: 0 }, set: 15, place: { ...old.place, again: null, size: 5, max: 0 }, reminders: [], range: { count: 0, add: 100, sub: 100 } });
   assert.ok(Object.values(storage.snapshot()).includes(samples[3]), 'the original is kept');
 });
 
 /* ---------- Protections carried over from the template's tests, using this app's information ---------- */
-const OLD = [1, 2, 3, 4, 5];
+const OLD = [1, 2, 3, 4, 5, 6];
 // Everything an older shape held must still be there, exactly.
 const kept = (now, old) => {
   for (const [id, n] of Object.entries(old.done)) assert.equal(now.done[id], n, `count ${id}`);
-  assert.equal(now.mode, old.mode); assert.equal(now.voice, old.voice); assert.deepEqual(plain(now.place), { ...old.place, again: null, size: 5 }); assert.equal(now.set, 15); assert.deepEqual(plain(now.reminders), old.reminders ?? []);
+  assert.equal(now.mode, old.mode); assert.equal(now.voice, old.voice); assert.deepEqual(plain(now.place), { ...old.place, again: null, size: 5, max: 0 }); assert.equal(now.set, 15); assert.deepEqual(plain(now.reminders), old.reminders ?? []);
 };
 const backupOf = (schema, data) => JSON.stringify({ kind: 'pwa-backup', format: 1, app: Model.id, appVersion: '0.9.0', schema, made: '2026-01-01T00:00:00.000Z', checksum: Data.checksum(JSON.stringify(data)), data });
 
@@ -127,19 +127,19 @@ test('starting again after damage keeps the damaged original as a copy', () => {
 });
 
 test('a window left open during an upgrade can’t save over the new shape', () => {
-  const storage = new FakeStorage({ [KEY]: samples[6] }), old = make(storage), { state } = old.load();
-  const newer = JSON.stringify({ schema: 7 }); storage.setItem(KEY, newer);
+  const storage = new FakeStorage({ [KEY]: samples[7] }), old = make(storage), { state } = old.load();
+  const newer = JSON.stringify({ schema: 8 }); storage.setItem(KEY, newer);
   assert.equal(old.save(state), false); assert.equal(old.locked, 'newer'); assert.equal(storage.getItem(KEY), newer);
 });
 
 test('a backup says which app and shape made it, and older ones are upgraded', () => {
-  const data = make(new FakeStorage({ [KEY]: samples[6] })), file = JSON.parse(data.backup(data.load().state));
-  assert.equal(file.app, Model.id); assert.equal(file.schema, 6); assert.ok(Date.parse(file.made));
+  const data = make(new FakeStorage({ [KEY]: samples[7] })), file = JSON.parse(data.backup(data.load().state));
+  assert.equal(file.app, Model.id); assert.equal(file.schema, 7); assert.ok(Date.parse(file.made));
   for (const old of OLD) { const found = make(new FakeStorage()).readBackup(backupOf(old, JSON.parse(samples[old]))); assert.equal(found.from, old); kept(found.state, JSON.parse(samples[old])); }
 });
 
 test('bad and incomplete backup files are refused with a reason, and nothing changes', () => {
-  const storage = new FakeStorage({ [KEY]: samples[6] }), data = make(storage), file = data.backup(data.load().state), before = storage.snapshot();
+  const storage = new FakeStorage({ [KEY]: samples[7] }), data = make(storage), file = data.backup(data.load().state), before = storage.snapshot();
   const edit = change => { const f = JSON.parse(file); change(f); return JSON.stringify(f); };
   const files = {
     empty: ['', '   '],
@@ -150,23 +150,23 @@ test('bad and incomplete backup files are refused with a reason, and nothing cha
   };
   for (const [why, list] of Object.entries(files)) for (const bad of list) assert.throws(() => data.readBackup(bad), code(why), bad.slice(0, 80));
   assert.deepEqual(storage.snapshot(), before);
-  assert.throws(() => data.readBackup(backupOf(6, { ...good(), voice: 'yes' })), code('damaged'), 'right checksum, wrong contents');
+  assert.throws(() => data.readBackup(backupOf(7, { ...good(), voice: 'yes' })), code('damaged'), 'right checksum, wrong contents');
 });
 
 test('bringing back a backup keeps what was there, and can be undone', () => {
-  const storage = new FakeStorage({ [KEY]: samples[6] }), data = make(storage); data.load(); data.replace(more(42));
+  const storage = new FakeStorage({ [KEY]: samples[7] }), data = make(storage); data.load(); data.replace(more(42));
   const [copy] = data.copies(); assert.equal(copy.why, 'restore'); data.replace(data.readCopy(copy.key)); assert.deepEqual(plain(make(storage).load().state), good());
 });
 
 test('bringing back a backup on a full phone changes nothing, whichever write fails', () => {
   for (let stopAt = 1; stopAt <= 2; stopAt++) {
-    const storage = new FakeStorage({ [KEY]: samples[6] }), data = make(storage); data.load(); storage.failOn = (_k, _v, count) => count >= stopAt;
-    assert.throws(() => data.replace(Model.fresh()), code('full')); assert.equal(storage.getItem(KEY), samples[6]);
+    const storage = new FakeStorage({ [KEY]: samples[7] }), data = make(storage); data.load(); storage.failOn = (_k, _v, count) => count >= stopAt;
+    assert.throws(() => data.replace(Model.fresh()), code('full')); assert.equal(storage.getItem(KEY), samples[7]);
   }
 });
 
 test('the clean-up step keeps only known parts, and a file can’t sneak anything in', () => {
-  const sneaky = JSON.parse(('{"extra":1,"__proto__":{"admin":true},' + samples[6].slice(1)).replace('Water the plant', '<img src=x onerror=alert(1)>'));
-  const clean = Model.tidy(sneaky); assert.deepEqual(Object.keys(clean), ['schema', 'mode', 'voice', 'done', 'set', 'place', 'reminders']); assert.equal(clean.admin, undefined);
+  const sneaky = JSON.parse(('{"extra":1,"__proto__":{"admin":true},' + samples[7].slice(1)).replace('Water the plant', '<img src=x onerror=alert(1)>'));
+  const clean = Model.tidy(sneaky); assert.deepEqual(Object.keys(clean), ['schema', 'mode', 'voice', 'done', 'set', 'place', 'reminders', 'range']); assert.equal(clean.admin, undefined);
   assert.equal(clean.reminders[0], '<img src=x onerror=alert(1)>', 'words are kept as words');
 });

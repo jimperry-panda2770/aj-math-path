@@ -25,14 +25,14 @@ test('the similar card is new, of the same kind, and the same every time', () =>
 test('every older shape gains an empty list of reminders and no extra card', () => {
   for (const [shape, text] of Object.entries(samples).filter(([n]) => Number(n) < Model.schema)) {
     const old = JSON.parse(text), { status, state } = read(text), now = plain(state);
-    assert.equal(status, 'upgraded', shape); assert.equal(now.schema, 6); assert.equal(now.set, 15);
-    assert.deepEqual(now.reminders, old.reminders ?? []); assert.deepEqual(now.place, { ...old.place, again: null, size: 5 });
+    assert.equal(status, 'upgraded', shape); assert.equal(now.schema, 7); assert.equal(now.set, 15);
+    assert.deepEqual(now.reminders, old.reminders ?? []); assert.deepEqual(now.place, { ...old.place, again: null, size: 5, max: 0 });
     for (const [id, n] of Object.entries(old.done)) assert.equal(now.done[id], n);
     assert.equal(now.mode, old.mode); assert.equal(now.voice, old.voice);
   }
 });
 test('reminders and the extra card are checked before use', () => {
-  const good = () => ({ ...plain(Model.fresh()), reminders: ['Feed the cat'], place: { level: 1, seed: 1, at: 5, again: 2, size: 5 } });
+  const good = () => ({ ...plain(Model.fresh()), reminders: ['Feed the cat'], place: { level: 1, seed: 1, at: 5, again: 2, size: 5, max: 0 } });
   assert.deepEqual(plain(Model.tidy(good())), good());
   for (const bad of [{ reminders: 'x' }, { reminders: [''] }, { reminders: [7] }, { reminders: ['a'.repeat(61)] }, { reminders: Array(11).fill('a') },
     { place: { level: 1, seed: 1, at: 5, again: null, size: 5 } }, { place: { level: 1, seed: 1, at: 2, again: 5, size: 5 } }, { place: { level: 1, seed: 1, at: 2, again: null, size: 7 } }, { set: 7 }]) assert.throws(() => Model.tidy({ ...good(), ...bad }), JSON.stringify(bad));

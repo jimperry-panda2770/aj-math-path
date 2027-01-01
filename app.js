@@ -56,7 +56,8 @@
       <div class="pair">${button('warmup', 'Warm up')}${button('solve', 'Solve It With Me')}</div>
       ${checkin()}
       ${place ? button('resume', `Keep going: ${Model.LEVELS[place.level - 1].name}, ${place.at < place.size ? `card ${place.at + 1}` : 'one more card'}`, 'main wide') : ''}
-      <ul class="levels">${Model.LEVELS.filter(l => topicOf(l.id) === topic).map(l => `<li><button class="btn wide" type="button" data-do="level" data-level="${l.id}"><b>${l.name}</b><span>${l.about}${state.done[l.id] ? `. ${cardsWord(state.done[l.id])} done` : ''}</span></button></li>`).join('')}</ul></main>`;
+      ${hidden(topic) ? '<p class="soft">Choose a bigger number range in the menu to see more.</p>' : ''}
+      <ul class="levels">${Model.LEVELS.filter(l => topicOf(l.id) === topic && Model.fits(l.id, rangeOf(l.id))).map(l => `<li><button class="btn wide" type="button" data-do="level" data-level="${l.id}"><b>${l.name}</b><span>${about(l)}${state.done[l.id] ? `. ${cardsWord(state.done[l.id])} done` : ''}</span></button></li>`).join('')}</ul></main>`;
   }
 
   // How today is going. It only changes what is offered, and is never saved.
@@ -68,9 +69,20 @@
   ACTIONS.feel = b => { feeling = b.textContent.toLowerCase(); drawHome(); $('h1').focus(); aloud(FEELINGS[feeling]); };
   ACTIONS.easier = () => { state.mode = 'guide'; save(); drawHome(); $('[data-mode="guide"]').focus(); };
 
-  function begin(level, seed, at, again = null, size = state.set) {
-    own = null; warm = null; state.place = { level, seed, at, again, size }; save();
-    deck = Model.cards(level, seed, size); if (again !== null) deck.push(Model.similar(level, seed, again, size));
+  const rangeOf = level => state.range[Model.kindOf(level)] ?? 0;
+  const hidden = kind => Model.LEVELS.some(l => topicOf(l.id) === kind && !Model.fits(l.id, rangeOf(l.id)));
+  // The words under a level say how big its numbers get, once a range is chosen.
+  const about = level => {
+    const max = rangeOf(level.id);
+    if (!max || (level.id > 5 && max === 100)) return level.about;
+    if (level.id === 1) return `Up to ${Math.min(max, Model.THINGS)}`;
+    if (level.id === 3) return `From ${max} or less`;
+    return [2, 10, 15].includes(level.id) ? `Up to ${max}` : level.about;
+  };
+
+  function begin(level, seed, at, again = null, size = state.set, max = rangeOf(level)) {
+    own = null; warm = null; state.place = { level, seed, at, again, size, max }; save();
+    deck = Model.cards(level, seed, size, max); if (again !== null) deck.push(Model.similar(level, seed, again, size, max));
     screen = 'card'; startCard(); Back.need(2);
   }
   ACTIONS.warmup = () => { own = null; warm = { deck: Model.warmup(Model.newSeed()), at: 0 }; screen = 'card'; startCard(); Back.need(2); };
@@ -282,6 +294,9 @@
   ACTIONS.gosolve = () => {
     const card = entry2.a && entry2.b ? Model.problem(Number(entry2.a), entry2.op, Number(entry2.b)) : null;
     if (!card) { entry2.note = entry2.a && entry2.b ? 'To take away, type the bigger number first.' : 'Type both numbers first.'; solveAgain('[data-do="gosolve"]'); aloud(entry2.note); return; }
+    // At 100, the most, typed problems can use any two numbers up to 99.
+    const max = state.range[entry2.op], biggest = entry2.op === 'sub' ? card.a : card.answer;
+    if (max < 100 && biggest > max) { entry2.note = `Your number range goes up to ${max}. Try smaller numbers.`; solveAgain('[data-do="gosolve"]'); aloud(entry2.note); return; }
     own = card; screen = 'card'; startCard();
   };
   // What was done in each column, in words, to look back over.
@@ -315,7 +330,7 @@
   ACTIONS.mode = b => { state.mode = b.dataset.mode; save(); drawHome(); $(`[data-mode="${state.mode}"]`).focus(); };
   ACTIONS.topic = b => { topic = b.dataset.topic; drawHome(); $(`[data-topic="${topic}"]`).focus(); };
   ACTIONS.level = b => begin(Number(b.dataset.level), Model.newSeed(), 0);
-  ACTIONS.resume = () => begin(state.place.level, state.place.seed, state.place.at, state.place.again, state.place.size);
+  ACTIONS.resume = () => begin(state.place.level, state.place.seed, state.place.at, state.place.again, state.place.size, state.place.max);
   ACTIONS.again = () => begin(lastLevel, Model.newSeed(), 0);
   ACTIONS.home = () => { Kit.hush(); drawHome(); Back.need(1); $('h1').focus(); };
   ACTIONS.key = b => { typed = (typed + b.dataset.n).replace(/^0(?=\d)/, '').slice(0, 3); slide = true; redraw(`[data-do="key"][data-n="${b.dataset.n}"]`); slide = false; };
@@ -361,12 +376,12 @@
     if (warm) {
       praise = { card, words, level: 'Warm up', then: () => { if (++warm.at < warm.deck.length) startCard(); else { ACTIONS.home(); toast('Warmed up. Pick a practice when you’re ready.'); } } };
     } else {
-      const { level, seed, at, size } = state.place; lastLevel = level; state.done[level]++;
+      const { level, seed, at, size, max } = state.place; lastLevel = level; state.done[level]++;
       // Two misses or more earns one similar card after the set. Only one, so a set stays short.
       let { again } = state.place;
-      if (again === null && at < size && misses >= 2) { again = at; deck.push(Model.similar(level, seed, at, size)); }
+      if (again === null && at < size && misses >= 2) { again = at; deck.push(Model.similar(level, seed, at, size, max)); }
       const more = at + 1 < deck.length;
-      state.place = more ? { level, seed, at: at + 1, again, size } : null; save();
+      state.place = more ? { level, seed, at: at + 1, again, size, max } : null; save();
       if (!more) setsNow++;
       praise = { card, words, level: Model.LEVELS[level - 1].name, then: more ? startCard : drawRest };
     }
@@ -471,7 +486,21 @@
   ACTIONS.unremind = b => keepReminders(state.reminders.filter((_, i) => i !== Number(b.dataset.i)), 'Removed.');
 
   /* ---------- Menu ---------- */
-  ACTIONS.menu = () => { open('Menu', `<div class="menu">${self.Beta?.menu() ?? ''}${APP.looks ? row('look', 'Colors and text size', 'look') : ''}${state ? row('aloud', `Read cards by itself: ${state.voice ? 'On' : 'Off'}`, 'voice') : ''}${state ? row('news', `Cards in a set: ${state.set}`, 'setsize') : ''}${state ? row('news', 'Break reminders', 'reminders') : ''}${row('save', 'Backup', 'backups')}${row('talk', 'Feedback', 'feedback')}${voting ? Vote.mark(row('talk', 'Vote on ideas', 'vote')) : ''}${APP.share ? row('share', 'Share', 'share') : ''}${row('phone', 'Put it on your phone', 'install')}${row('news', 'What’s new', 'news')}${APP.more ? row('apps', 'More of our apps', 'apps') : ''}${row('lock', 'Privacy', 'privacy')}${row('info', 'About this app', 'credits')}</div>`); allSafe(); };
+  /* ---------- Number range ---------- */
+  function ranges(note = '') {
+    const group = kind => `<h3>${TOPICS[kind]}</h3><div class="ranges" role="group" aria-label="${TOPICS[kind]}">${Model.RANGES[kind].map(n => `<button class="btn ${state.range[kind] === n ? 'main' : ''}" type="button" data-do="pickrange" data-kind="${kind}" data-n="${n}" aria-pressed="${state.range[kind] === n}"><span><span aria-hidden="true">${state.range[kind] === n ? '✓ ' : ''}</span>${n ? `<span class="sr">Up to </span>${n}` : 'Usual'}</span></button>`).join('')}</div>`;
+    open('Number range', `<p>The biggest number on a card. A change starts with your next set.</p>${Object.keys(Model.RANGES).map(group).join('')}<p role="status">${note}</p>`);
+    allSafe();
+  }
+  ACTIONS.range = () => ranges();
+  ACTIONS.pickrange = b => {
+    const { kind } = b.dataset, before = state.range[kind]; state.range[kind] = Number(b.dataset.n);
+    if (!save()) { state.range[kind] = before; return; }
+    if (screen === 'home') drawHome();
+    ranges('Saved.'); $(`[data-do="pickrange"][data-kind="${kind}"][data-n="${state.range[kind]}"]`).focus();
+  };
+
+  ACTIONS.menu = () => { open('Menu', `<div class="menu">${self.Beta?.menu() ?? ''}${APP.looks ? row('look', 'Colors and text size', 'look') : ''}${state ? row('aloud', `Read cards by itself: ${state.voice ? 'On' : 'Off'}`, 'voice') : ''}${state ? row('news', `Cards in a set: ${state.set}`, 'setsize') : ''}${state ? row('news', 'Number range', 'range') : ''}${state ? row('news', 'Break reminders', 'reminders') : ''}${row('save', 'Backup', 'backups')}${row('talk', 'Feedback', 'feedback')}${voting ? Vote.mark(row('talk', 'Vote on ideas', 'vote')) : ''}${APP.share ? row('share', 'Share', 'share') : ''}${row('phone', 'Put it on your phone', 'install')}${row('news', 'What’s new', 'news')}${APP.more ? row('apps', 'More of our apps', 'apps') : ''}${row('lock', 'Privacy', 'privacy')}${row('info', 'About this app', 'credits')}</div>`); allSafe(); };
 
   ACTIONS.voice = button => {
     const inHeader = !!button.closest('header.top');
@@ -497,6 +526,7 @@
     ['Coins', ['Choose <b>Coins</b> on the first screen. <b>See the coins</b> puts all four side by side with their names and worth.', 'The pictures are photos of real coins, sized to match each other. Coins from other years can look a little different. Practice with real coins too.']],
     ['Solve It With Me', ['Type any two numbers up to 99, choose <b>Addition (+)</b> or <b>Subtraction (−)</b>, then tap <b>Start</b>. The app coaches you; it doesn’t just give the answer. When you finish, your sum stays on the screen with each column written out.', 'Your own problems are not saved.']],
     ['Warm up and check-in', ['On the first screen you can say how today is going. It only changes what’s suggested, and isn’t saved.', '<b>Warm up</b> is three easy counting cards that don’t count toward your progress.']],
+    ['Number range', ['Choose <b>Menu</b>, then <b>Number range</b>, to set the biggest number for counting, addition and subtraction, each on its own.', 'Some practices need a bigger range, and are hidden until you choose one. Count things stops at 50 blocks.', 'A smaller range also limits <b>Solve It With Me</b>.']],
     ['Breaks and stopping', ['A set is 15 cards to start with. Choose 5, 10 or 15 in <b>Menu</b>, then <b>Cards in a set</b>. A short break idea follows each set.', 'Choose reminders in <b>Menu</b>, then <b>Break reminders</b>.', 'If a card takes a few tries, one similar card comes at the end of the set.', 'Tap <b>Stop for now</b> at any time. <b>Keep going</b> on the first screen brings you back to your card.']],
     ['Keep your progress safe', ['Your progress is only on this device. Tap <b>Menu</b>, then <b>Backup</b>, to save a backup file.']],
     ['Use it without a signal', ['After you’ve opened the app once with a signal, it works without one.']],
