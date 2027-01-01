@@ -3,6 +3,11 @@
 // Every version in version.js needs a list here. Each line: a short id that never changes, what to do, and what should happen.
 // Words in <b> are names on the screen, exactly as shown. This file is public: never put names or private details in it.
 APP.tests = {
+  '1.3.0': [
+    ['names', 'Look at the first screen.', 'The topics say <b>Addition</b> and <b>Subtraction</b>.'],
+    ['paper-sum', 'Tap <b>Solve It With Me</b>. Type a first number, tap the lower box and type a second number. Switch between <b>Addition (+)</b> and <b>Subtraction (−)</b>.', 'The numbers are stacked like a sum on paper, and the sign changes.'],
+    ['tens', 'Solve 36 plus 27. After the ones column, look at the blocks.', 'A label says Tens, and each tall block shows ten pieces.']
+  ],
   '1.2.0': [
     ['header-small', 'On a phone, open <b>Menu</b>, then <b>Colors and text size</b>, and choose the largest text. Close it.', 'The speech bubble, help and menu buttons are all fully on the screen.'],
     ['send-feedback', 'Tap the speech bubble at the top, choose stars and <b>Comment</b>, write a few words and tap <b>Send</b>.', 'It says the feedback was sent.'],
@@ -20,9 +25,9 @@ APP.tests = {
     ['name-icon', 'Add the app to your Home Screen and look at it there.', 'It’s called Math Path, with an icon of three rising blocks and a plus sign.'],
     ['count-things', 'Tap <b>Count things</b>, then tap each block. Type the number and tap <b>Check</b>.', 'Each block shows its number, and a right answer moves to the next card.'],
     ['miss', 'Tap <b>Let me try</b>, pick <b>Count forward</b>, and type a wrong answer three times.', 'First a hint, then the number line, then the answer to type. Nothing sounds or looks harsh.'],
-    ['add-carry', 'Tap <b>Adding</b>, then <b>Carry a ten</b>. Add the right column, then the left.', 'The column being worked is colored. When you type the second digit, the first slides up to the next column.'],
+    ['add-carry', 'Tap <b>Addition</b>, then <b>Carry a ten</b>. Add the right column, then the left.', 'The column being worked is colored. When you type the second digit, the first slides up to the next column.'],
     ['add-blocks', 'On an adding card, tap <b>Show me</b> several times.', 'One more block and one more number on the line light up with each tap.'],
-    ['borrow', 'Tap <b>Subtracting</b>, then <b>Borrow a ten</b>. Take away the right column, then the left.', 'A digit is crossed out, what’s left drops in above it, and the next column shows its new number.'],
+    ['borrow', 'Tap <b>Subtraction</b>, then <b>Borrow a ten</b>. Take away the right column, then the left.', 'A digit is crossed out, what’s left drops in above it, and the next column shows its new number.'],
     ['coin-name', 'Tap <b>Coins</b>, then <b>Name the coin</b>. Tap a wrong name, then the right one.', 'A gentle hint shows, then the next card.'],
     ['coin-real', 'Hold real coins beside the placeholder drawings on a <b>Find the coin</b> card.', 'Say whether the sizes and colors help you match them.'],
     ['solve', 'Tap <b>Solve It With Me</b>. Type 36, keep <b>Add</b>, tap <b>Second number</b>, type 27, then <b>Start</b>.', 'The app works it with you one column at a time, ending at 63.'],

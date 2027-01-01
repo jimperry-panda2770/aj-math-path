@@ -16,7 +16,7 @@
   let feeling = '', warm = null; // today's check-in and the warm-up: for this visit only
   const current = () => (warm ? warm.deck[warm.at] : own || deck[state.place.at]);
   const topicOf = level => (level > 15 ? 'coins' : level > 10 ? 'sub' : level > 5 ? 'add' : 'count');
-  const TOPICS = { count: 'Counting', add: 'Adding', sub: 'Subtracting', coins: 'Coins' };
+  const TOPICS = { count: 'Counting', add: 'Addition', sub: 'Subtraction', coins: 'Coins' };
   let topic = topicOf(state?.place?.level), col = 0, told = '';
   let screen = 'home', deck = [], typed = '', misses = 0, shown = 0, picked = [], nudge = '', setsNow = 0; // picked: the blocks counted so far, in the order they were counted
 
@@ -160,14 +160,15 @@
   }
 
   // Blocks for the column being worked, one group for each number. Tens are drawn as rods. Show me lights them one by one.
+  const tensLabel = step => (step.col === 'tens' ? '<p class="tenslabel">Tens: each tall block is ten</p>' : '');
   function groups(step, kind) {
     if (kind === 'sub') {
       const [from, less] = step.parts, gone = Math.max(0, shown - 1);
-      return `<div class="groups ${step.col === 'tens' ? 'rods' : ''}" aria-hidden="true"><span class="group">${Array.from({ length: from }, (_, i) => `<i class="${i >= from - gone ? 'gone' : i >= from - less ? 'going' : ''}"></i>`).join('')}</span></div>`;
+      return `${tensLabel(step)}<div class="groups ${step.col === 'tens' ? 'rods' : ''}" aria-hidden="true"><span class="group">${Array.from({ length: from }, (_, i) => `<i class="${i >= from - gone ? 'gone' : i >= from - less ? 'going' : ''}"></i>`).join('')}</span></div>`;
     }
     const lit = shown > 0 ? step.parts[0] + shown - 1 : 0;
     let i = 0;
-    return `<div class="groups ${step.col === 'tens' ? 'rods' : ''}" aria-hidden="true">${step.parts.map(n => `<span class="group">${Array.from({ length: n }, () => `<i class="${i++ < lit ? 'lit' : ''}"></i>`).join('')}</span>`).join('')}</div>`;
+    return `${tensLabel(step)}<div class="groups ${step.col === 'tens' ? 'rods' : ''}" aria-hidden="true">${step.parts.map(n => `<span class="group">${Array.from({ length: n }, () => `<i class="${i++ < lit ? 'lit' : ''}"></i>`).join('')}</span>`).join('')}</div>`;
   }
   // Counting on: start at the first number, then one hop for each tap of Show me.
   function hops(step) {
@@ -220,11 +221,12 @@
   /* ---------- Solve It With Me: the person's own problem ---------- */
   function drawSolve() {
     screen = 'solve'; own = null;
-    const box = (id, words) => `<button class="btn box ${entry2.box === id ? 'main' : ''}" type="button" data-do="box" data-box="${id}" aria-pressed="${entry2.box === id}"><span>${words}</span><b>${entry2[id] || '&nbsp;'}</b></button>`;
+    const box = (id, words) => `<button class="btn box ${entry2.box === id ? 'main' : ''}" type="button" data-do="box" data-box="${id}" aria-pressed="${entry2.box === id}" aria-label="${words}${entry2[id] ? `: ${entry2[id]}` : ''}">${entry2[id] || '&nbsp;'}</button>`;
     const op = (id, words) => `<button class="btn ${entry2.op === id ? 'main' : ''}" type="button" data-do="op" data-op="${id}" aria-pressed="${entry2.op === id}">${words}</button>`;
     main.innerHTML = `${header()}<main id="main" class="card">${title('Solve It With Me')}
       <p>Type your own problem. We’ll work it together.</p>
-      ${box('a', 'First number')}<div class="pair" role="group" aria-label="What to do">${op('add', 'Add')}${op('sub', 'Take away')}</div>${box('b', 'Second number')}
+      <div class="pair" role="group" aria-label="What to do">${op('add', 'Addition (+)')}${op('sub', 'Subtraction (−)')}</div>
+      <div class="problem">${box('a', 'First number')}<span class="sign" aria-hidden="true">${entry2.op === 'add' ? '+' : '−'}</span>${box('b', 'Second number')}</div>
       <p class="note" role="status">${entry2.note}</p>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-do="num" data-n="${n}">${n}</button>`).join('')}<button type="button" data-do="wipe">Erase</button><button type="button" data-do="num" data-n="0">0</button><button type="button" class="go" data-do="gosolve">Start</button></div>
       ${button('home', 'Stop for now', 'wide')}</main>`;
@@ -406,10 +408,10 @@
   /* ---------- Help and the first-use walkthrough ---------- */
   const HELP = [
     ['Counting practice', ['Choose <b>Counting</b>. Then choose <b>Guide me</b> to see help first, or <b>Let me try</b> to work on your own. Then pick a kind of counting.', 'Type with the big number buttons and tap <b>Check</b>. <b>Show me</b> and <b>Count with me</b> go one step for each tap.']],
-    ['Adding', ['Choose <b>Adding</b> on the first screen. Bigger numbers are added one column at a time, starting on the right.', 'When a column makes ten or more, the app carries the 1 for you to see.']],
-    ['Subtracting', ['Choose <b>Subtracting</b> on the first screen. What’s left is called the difference.', 'When the top number is too small, the app borrows a ten and shows where it came from.']],
+    ['Addition', ['Choose <b>Addition</b> on the first screen. Bigger numbers are added one column at a time, starting on the right.', 'When a column makes ten or more, the app carries the 1 for you to see.']],
+    ['Subtraction', ['Choose <b>Subtraction</b> on the first screen. What’s left is called the difference.', 'When the top number is too small, the app borrows a ten and shows where it came from.']],
     ['Coins', ['Choose <b>Coins</b> on the first screen. <b>Show me</b> puts all four coins side by side with their names and worth.', 'For now the coins are placeholder drawings, sized to match each other. Practice with real coins too.']],
-    ['Solve It With Me', ['Type any two numbers up to 99, choose <b>Add</b> or <b>Take away</b>, then tap <b>Start</b>. The app coaches you; it doesn’t just give the answer.', 'Your own problems are not saved.']],
+    ['Solve It With Me', ['Type any two numbers up to 99, choose <b>Addition (+)</b> or <b>Subtraction (−)</b>, then tap <b>Start</b>. The app coaches you; it doesn’t just give the answer.', 'Your own problems are not saved.']],
     ['Warm up and check-in', ['On the first screen you can say how today is going. It only changes what’s suggested, and isn’t saved.', '<b>Warm up</b> is three easy counting cards that don’t count toward your progress.']],
     ['Breaks and stopping', ['A set is five cards. A short break idea follows each set.', 'Add your own reminders in <b>Menu</b>, then <b>Break reminders</b>.', 'If a card takes a few tries, one similar card comes at the end of the set.', 'Tap <b>Stop for now</b> at any time. <b>Keep going</b> on the first screen brings you back to your card.']],
     ['Keep your progress safe', ['Your progress is only on this device. Tap <b>Menu</b>, then <b>Backup</b>, to save a backup file.']],
