@@ -54,7 +54,7 @@
       <div class="pair" role="group" aria-label="How to practice">${mode('guide', 'Guide me')}${mode('try', 'Let me try')}</div>
       <div class="pair">${button('warmup', 'Warm up')}${button('solve', 'Solve It With Me')}</div>
       ${checkin()}
-      ${place ? button('resume', `Keep going: ${Model.LEVELS[place.level - 1].name}, ${place.at < Model.SET ? `card ${place.at + 1}` : 'one more card'}`, 'main wide') : ''}
+      ${place ? button('resume', `Keep going: ${Model.LEVELS[place.level - 1].name}, ${place.at < place.size ? `card ${place.at + 1}` : 'one more card'}`, 'main wide') : ''}
       <ul class="levels">${Model.LEVELS.filter(l => topicOf(l.id) === topic).map(l => `<li><button class="btn wide" type="button" data-do="level" data-level="${l.id}"><b>${l.name}</b><span>${l.about}${state.done[l.id] ? `. ${cardsWord(state.done[l.id])} done` : ''}</span></button></li>`).join('')}</ul></main>`;
   }
 
@@ -67,9 +67,9 @@
   ACTIONS.feel = b => { feeling = b.textContent.toLowerCase(); drawHome(); $('h1').focus(); aloud(FEELINGS[feeling]); };
   ACTIONS.easier = () => { state.mode = 'guide'; save(); drawHome(); $('[data-mode="guide"]').focus(); };
 
-  function begin(level, seed, at, again = null) {
-    own = null; warm = null; state.place = { level, seed, at, again }; save();
-    deck = Model.cards(level, seed); if (again !== null) deck.push(Model.similar(level, seed, again));
+  function begin(level, seed, at, again = null, size = state.set) {
+    own = null; warm = null; state.place = { level, seed, at, again, size }; save();
+    deck = Model.cards(level, seed, size); if (again !== null) deck.push(Model.similar(level, seed, again, size));
     screen = 'card'; startCard(); Back.need(2);
   }
   ACTIONS.warmup = () => { own = null; warm = { deck: Model.warmup(Model.newSeed()), at: 0 }; screen = 'card'; startCard(); Back.need(2); };
@@ -244,7 +244,7 @@
     const hint = !step ? hintFor(card) : card.kind === 'sub' ? `Start at ${step.parts[0]} and count back ${step.parts[1]}.` : `Start at ${step.parts[0]} and count on ${step.total - step.parts[0]} more.`;
     const note = reveal ? (tapping ? `It’s the ${coinName(card.coin)}. Tap it to go on.` : `It’s ${answer}. Type ${answer}, then tap Check.`) : misses === 2 ? (card.kind === 'coin' ? 'Not yet. Look at the four coins.' : card.kind === 'things' ? 'Not yet. Count the blocks together.' : 'Not yet. Tap Show me and follow the number line.') : misses === 1 ? `Not yet. ${hint}` : told || (guide ? hint : '');
     main.innerHTML = `${header()}<main id="main" class="card">${title(warm ? 'Warm up' : own ? 'Solve It With Me' : Model.LEVELS[state.place.level - 1].name)}
-      ${own ? '' : `<p class="soft">${warm ? `Warm-up ${warm.at + 1} of ${warm.deck.length}` : state.place.at < Model.SET ? `Card ${state.place.at + 1} of ${Model.SET}` : 'One more like an earlier one'}</p>`}<div class="asked"><p>${question(card)}</p><button class="rd" type="button" data-do="hear" aria-label="Hear the question again">${icon('aloud')}</button></div>${card.kind === 'coin' ? `<p class="note" role="status">${nudge || note}</p>` : ''}${picture}
+      ${own ? '' : `<p class="soft">${warm ? `Warm-up ${warm.at + 1} of ${warm.deck.length}` : state.place.at < state.place.size ? `Card ${state.place.at + 1} of ${state.place.size}` : 'One more like an earlier one'}</p>`}<div class="asked"><p>${question(card)}</p><button class="rd" type="button" data-do="hear" aria-label="Hear the question again">${icon('aloud')}</button></div>${card.kind === 'coin' ? `<p class="note" role="status">${nudge || note}</p>` : ''}${picture}
       ${card.kind === 'coin' ? '' : `<p class="note" role="status">${nudge || note}</p>`}
       ${tapping ? '' : `<output class="answer ${step ? 'sr' : ''}" aria-label="Your answer">${typed || '&nbsp;'}</output>
       <p class="fixline ${typed ? '' : 'unused'}">Wrong number? Tap <b>Erase one</b>.</p>
@@ -256,7 +256,7 @@
   const firstUncounted = card => Array.from({ length: card.answer }, (_, i) => i).find(i => !picked.includes(i));
   function blockGrid(card, guide) {
     const next = guide ? firstUncounted(card) : undefined;
-    return `<div class="blocks">${Array.from({ length: card.answer }, (_, i) => { const n = picked.indexOf(i) + 1; return `<button type="button" data-do="count" data-i="${i}" class="${n ? 'lit' : i === next ? 'next' : ''}" aria-label="${n ? `Block ${n}` : i === next ? 'Block to tap next' : 'Block'}">${n || ''}</button>`; }).join('')}</div>`;
+    return `<div class="blocks ${card.answer > 10 ? 'many' : ''}">${Array.from({ length: card.answer }, (_, i) => { const n = picked.indexOf(i) + 1; return `<button type="button" data-do="count" data-i="${i}" class="${n ? 'lit' : i === next ? 'next' : ''}" aria-label="${n ? `Block ${n}` : i === next ? 'Block to tap next' : 'Block'}">${n || ''}</button>`; }).join('')}</div>`;
   }
 
   /* ---------- Solve It With Me: the person's own problem ---------- */
@@ -314,7 +314,7 @@
   ACTIONS.mode = b => { state.mode = b.dataset.mode; save(); drawHome(); $(`[data-mode="${state.mode}"]`).focus(); };
   ACTIONS.topic = b => { topic = b.dataset.topic; drawHome(); $(`[data-topic="${topic}"]`).focus(); };
   ACTIONS.level = b => begin(Number(b.dataset.level), Model.newSeed(), 0);
-  ACTIONS.resume = () => begin(state.place.level, state.place.seed, state.place.at, state.place.again);
+  ACTIONS.resume = () => begin(state.place.level, state.place.seed, state.place.at, state.place.again, state.place.size);
   ACTIONS.again = () => begin(lastLevel, Model.newSeed(), 0);
   ACTIONS.home = () => { Kit.hush(); drawHome(); Back.need(1); $('h1').focus(); };
   ACTIONS.key = b => { typed = (typed + b.dataset.n).replace(/^0(?=\d)/, '').slice(0, 3); slide = true; redraw(`[data-do="key"][data-n="${b.dataset.n}"]`); slide = false; };
@@ -360,12 +360,12 @@
     if (warm) {
       praise = { card, words, level: 'Warm up', then: () => { if (++warm.at < warm.deck.length) startCard(); else { ACTIONS.home(); toast('Warmed up. Pick a practice when you’re ready.'); } } };
     } else {
-      const { level, seed, at } = state.place; lastLevel = level; state.done[level]++;
+      const { level, seed, at, size } = state.place; lastLevel = level; state.done[level]++;
       // Two misses or more earns one similar card after the set. Only one, so a set stays short.
       let { again } = state.place;
-      if (again === null && at < Model.SET && misses >= 2) { again = at; deck.push(Model.similar(level, seed, at)); }
+      if (again === null && at < size && misses >= 2) { again = at; deck.push(Model.similar(level, seed, at, size)); }
       const more = at + 1 < deck.length;
-      state.place = more ? { level, seed, at: at + 1, again } : null; save();
+      state.place = more ? { level, seed, at: at + 1, again, size } : null; save();
       if (!more) setsNow++;
       praise = { card, words, level: Model.LEVELS[level - 1].name, then: more ? startCard : drawRest };
     }
@@ -376,7 +376,7 @@
     const { card, words, level } = praise;
     const picture = card.kind === 'coin' ? `<p class="shown" role="img" aria-label="${LOOKS[card.coin].says}">${coin(card.coin, card.side)}</p>`
       : card.steps ? paper(card, true)
-      : card.kind === 'row' ? `<p class="row">${card.row.map(n => `<span>${n ?? card.answer}</span>`).join('')}</p>` : `<div class="blocks">${Array.from({ length: card.answer }, (_, i) => `<span>${i + 1}</span>`).join('')}</div>`;
+      : card.kind === 'row' ? `<p class="row">${card.row.map(n => `<span>${n ?? card.answer}</span>`).join('')}</p>` : `<div class="blocks ${card.answer > 10 ? 'many' : ''}">${Array.from({ length: card.answer }, (_, i) => `<span>${i + 1}</span>`).join('')}</div>`;
     main.innerHTML = `${header()}<main id="main" class="card praise">${title(level)}<p class="well" role="status">${words}</p>${picture}${button('next', 'Next', 'main wide')}${button('home', 'Stop for now', 'wide')}</main>`;
     $('[data-do="next"]').focus();
   }
@@ -430,11 +430,25 @@
   };
   ACTIONS.erase = () => ask('Erase everything?', 'Your progress and its earlier copies on this device will be gone. This can’t be undone unless you saved a backup file.', 'Erase everything', () => { state = data.eraseEverything(); loaded = { status: 'new', state }; screen = 'home'; draw(); toast('Everything was erased.'); }, { danger: true });
 
+  /* ---------- How many cards make a set ---------- */
+  function setSize(note = '') {
+    open('Cards in a set', `<p>A short break comes after each set. A change starts with your next set.</p>
+      <div class="picks" role="group" aria-label="Cards in a set">${Model.SIZES.map(n => `<button class="btn ${state.set === n ? 'main' : ''}" type="button" data-do="pickset" data-n="${n}" aria-pressed="${state.set === n}"><span><span aria-hidden="true">${state.set === n ? '✓ ' : ''}</span>${n} cards</span></button>`).join('')}</div>
+      <p role="status">${note}</p>`);
+    allSafe();
+  }
+  ACTIONS.setsize = () => setSize();
+  ACTIONS.pickset = b => {
+    const before = state.set; state.set = Number(b.dataset.n);
+    if (!save()) { state.set = before; return; }
+    setSize('Saved.'); $(`[data-do="pickset"][data-n="${state.set}"]`).focus();
+  };
+
   /* ---------- Break reminders ---------- */
   function reminders(note = '') {
     const list = state.reminders, typedBefore = list.map((r, i) => [r, i]).filter(([r]) => !REMINDERS.includes(r));
     open('Break reminders', `<p>Tap the ones you like. They take turns with ours after each set.</p>
-      <div class="picks" role="group" aria-label="Reminders">${REMINDERS.map((r, i) => `<button class="btn ${list.includes(r) ? 'main' : ''}" type="button" data-do="pickremind" data-i="${i}" aria-pressed="${list.includes(r)}"><span aria-hidden="true">${list.includes(r) ? '✓ ' : ''}</span>${r}</button>`).join('')}</div>
+      <div class="picks" role="group" aria-label="Reminders">${REMINDERS.map((r, i) => `<button class="btn ${list.includes(r) ? 'main' : ''}" type="button" data-do="pickremind" data-i="${i}" aria-pressed="${list.includes(r)}"><span><span aria-hidden="true">${list.includes(r) ? '✓ ' : ''}</span>${r}</span></button>`).join('')}</div>
       ${typedBefore.length ? `<h3>Ones you typed before</h3><ul class="reminders">${typedBefore.map(([r, i]) => `<li>${reminderWords(r)}<button class="btn" type="button" data-do="unremind" data-i="${i}">Remove<span class="sr"> typed reminder</span></button></li>`).join('')}</ul>` : ''}
       <p role="status">${note}</p>`);
     allSafe(); // everything here is the app's own words, except typed ones, which are marked private above
@@ -453,7 +467,7 @@
   ACTIONS.unremind = b => keepReminders(state.reminders.filter((_, i) => i !== Number(b.dataset.i)), 'Removed.');
 
   /* ---------- Menu ---------- */
-  ACTIONS.menu = () => { open('Menu', `<div class="menu">${self.Beta?.menu() ?? ''}${APP.looks ? row('look', 'Colors and text size', 'look') : ''}${state ? row('aloud', `Read cards by itself: ${state.voice ? 'On' : 'Off'}`, 'voice') : ''}${state ? row('news', 'Break reminders', 'reminders') : ''}${row('save', 'Backup', 'backups')}${row('talk', 'Feedback', 'feedback')}${voting ? Vote.mark(row('talk', 'Vote on ideas', 'vote')) : ''}${APP.share ? row('share', 'Share', 'share') : ''}${row('phone', 'Put it on your phone', 'install')}${row('news', 'What’s new', 'news')}${APP.more ? row('apps', 'More of our apps', 'apps') : ''}${row('lock', 'Privacy', 'privacy')}${row('info', 'About this app', 'credits')}</div>`); allSafe(); };
+  ACTIONS.menu = () => { open('Menu', `<div class="menu">${self.Beta?.menu() ?? ''}${APP.looks ? row('look', 'Colors and text size', 'look') : ''}${state ? row('aloud', `Read cards by itself: ${state.voice ? 'On' : 'Off'}`, 'voice') : ''}${state ? row('news', `Cards in a set: ${state.set}`, 'setsize') : ''}${state ? row('news', 'Break reminders', 'reminders') : ''}${row('save', 'Backup', 'backups')}${row('talk', 'Feedback', 'feedback')}${voting ? Vote.mark(row('talk', 'Vote on ideas', 'vote')) : ''}${APP.share ? row('share', 'Share', 'share') : ''}${row('phone', 'Put it on your phone', 'install')}${row('news', 'What’s new', 'news')}${APP.more ? row('apps', 'More of our apps', 'apps') : ''}${row('lock', 'Privacy', 'privacy')}${row('info', 'About this app', 'credits')}</div>`); allSafe(); };
 
   ACTIONS.voice = button => {
     const inHeader = !!button.closest('header.top');
@@ -479,7 +493,7 @@
     ['Coins', ['Choose <b>Coins</b> on the first screen. <b>See the coins</b> puts all four side by side with their names and worth.', 'The pictures are photos of real coins, sized to match each other. Coins from other years can look a little different. Practice with real coins too.']],
     ['Solve It With Me', ['Type any two numbers up to 99, choose <b>Addition (+)</b> or <b>Subtraction (−)</b>, then tap <b>Start</b>. The app coaches you; it doesn’t just give the answer. When you finish, your sum stays on the screen with each column written out.', 'Your own problems are not saved.']],
     ['Warm up and check-in', ['On the first screen you can say how today is going. It only changes what’s suggested, and isn’t saved.', '<b>Warm up</b> is three easy counting cards that don’t count toward your progress.']],
-    ['Breaks and stopping', ['A set is five cards. A short break idea follows each set.', 'Choose reminders in <b>Menu</b>, then <b>Break reminders</b>.', 'If a card takes a few tries, one similar card comes at the end of the set.', 'Tap <b>Stop for now</b> at any time. <b>Keep going</b> on the first screen brings you back to your card.']],
+    ['Breaks and stopping', ['A set is 15 cards to start with. Choose 5, 10 or 15 in <b>Menu</b>, then <b>Cards in a set</b>. A short break idea follows each set.', 'Choose reminders in <b>Menu</b>, then <b>Break reminders</b>.', 'If a card takes a few tries, one similar card comes at the end of the set.', 'Tap <b>Stop for now</b> at any time. <b>Keep going</b> on the first screen brings you back to your card.']],
     ['Keep your progress safe', ['Your progress is only on this device. Tap <b>Menu</b>, then <b>Backup</b>, to save a backup file.']],
     ['Use it without a signal', ['After you’ve opened the app once with a signal, it works without one.']],
     ['Updates', ['A message shows when an update is ready. Nothing changes while the app is open unless you tap <b>Update now</b>.', 'If you choose <b>Later</b>, the update may finish after you close the app. The app then says which version you have.']],
@@ -494,7 +508,7 @@
   const STEPS = [
     ['Welcome', 'This is gentle math practice. There are no timers and no scores.'],
     ['Pick how', 'Guide me shows help first. Let me try lets you work on your own.'],
-    ['Stop any time', 'Your place is kept. A short break idea follows every five cards.'],
+    ['Stop any time', 'Your place is kept. A short break idea follows each set of cards.'],
     ['Need a hand?', 'The question mark opens Help. The three dots open the menu.']
   ];
   function walk(n) {

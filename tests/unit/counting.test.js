@@ -9,7 +9,7 @@ test('every card has the right answer and stays in range, over 2000 sets of each
     const cards = plain(Model.cards(id, seed)); assert.equal(cards.length, Model.SET);
     assert.equal(new Set(cards.map(c => JSON.stringify(c))).size, Model.SET, 'no card repeats in a set');
     for (const card of cards) {
-      if (id === 1) { assert.ok(card.answer >= 1 && card.answer <= 10); continue; }
+      if (id === 1) { assert.ok(card.answer >= 1 && card.answer <= 20); continue; }
       assert.equal(card.row.filter(n => n === null).length, 1);
       const full = card.row.map(n => n ?? card.answer);
       full.forEach((n, i) => { assert.ok(n >= 0 && n <= (id === 5 ? 100 : 20), `${n} at level ${id}`); if (i) assert.equal(n - full[i - 1], card.step); });

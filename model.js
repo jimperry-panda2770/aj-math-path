@@ -2,9 +2,9 @@
 /* What the app remembers, and the rules that make counting cards. No screen code in here.
    Raise "schema" every time the saved shape changes, and add a step to "migrations". Never edit an old step. */
 self.Model = (() => {
-  const SCHEMA = 5, SET = 5, MOST = 10, LONG = 60; // cards in a set; own reminders, and their length
+  const SCHEMA = 6, SET = 5, SIZES = [5, 10, 15], MOST = 10, LONG = 60; // the smallest set, and the sizes to choose from; reminders, and their length
   const LEVELS = [
-    { id: 1, name: 'Count things', about: 'Up to 10' },
+    { id: 1, name: 'Count things', about: 'Up to 20' },
     { id: 2, name: 'Count forward', about: 'Up to 20' },
     { id: 3, name: 'Count backward', about: 'From 20 or less' },
     { id: 4, name: 'Start anywhere', about: 'Forward or back' },
@@ -91,13 +91,15 @@ self.Model = (() => {
     { id: 'penny', name: 'Penny', cents: 1 }, { id: 'nickel', name: 'Nickel', cents: 5 },
     { id: 'dime', name: 'Dime', cents: 10 }, { id: 'quarter', name: 'Quarter', cents: 25 }
   ];
-  // A coin set shows all four coins, then one of them again, never the same coin twice in a row.
-  function coinSet(level, pick) {
+  // A coin set shows all four coins, then more of them, never the same coin twice in a row.
+  function coinSet(level, pick, size) {
     const shuffle = list => { const out = [...list]; for (let i = out.length - 1; i > 0; i--) { const j = pick(0, i); [out[i], out[j]] = [out[j], out[i]]; } return out; };
     const ids = COINS.map(c => c.id), turn = shuffle(ids);
     const again = turn.slice(0, -1)[pick(0, turn.length - 2)];
     const ask = { 16: 'name', 17: 'find', 18: 'value' }[level];
-    return [...turn, again].map(coin => ({ kind: 'coin', ask, coin, side: pick(0, 1) ? 'back' : 'front', order: shuffle(ids), answer: ask === 'value' ? COINS.find(c => c.id === coin).cents : coin }));
+    const all = [...turn, again];
+    while (all.length < size) { const round = shuffle(ids); if (round[0] === all.at(-1)) [round[0], round[1]] = [round[1], round[0]]; all.push(...round); }
+    return all.slice(0, size).map(coin => ({ kind: 'coin', ask, coin, side: pick(0, 1) ? 'back' : 'front', order: shuffle(ids), answer: ask === 'value' ? COINS.find(c => c.id === coin).cents : coin }));
   }
 
   // A problem the person typed: numbers from 0 to 99. It is never saved. Gives nothing back if it can't be worked.
@@ -110,7 +112,7 @@ self.Model = (() => {
   function card(level, pick) {
     if (level > 10) return subtraction(level, pick);
     if (level > 5) return addition(level, pick);
-    if (level === 1) { const n = pick(1, 10); return { kind: 'things', answer: n }; }
+    if (level === 1) { const n = pick(1, 20); return { kind: 'things', answer: n }; }
     let step = 1;
     if (level === 3) step = -1;
     if (level === 4) step = pick(0, 1) ? 1 : -1;
@@ -125,11 +127,11 @@ self.Model = (() => {
     return { kind: 'row', row, step, answer };
   }
 
-  // Five different cards for one set.
-  function cards(level, seed) {
+  // The cards for one set, all different (coins come round again). The same seed gives the same first cards at any size.
+  function cards(level, seed, size = SET) {
     const pick = picker(seed), list = [], seen = new Set();
-    if (level > 15) return coinSet(level, pick);
-    while (list.length < SET) {
+    if (level > 15) return coinSet(level, pick, size);
+    while (list.length < size) {
       const next = card(level, pick), key = JSON.stringify(next);
       if (!seen.has(key)) { seen.add(key); list.push(next); }
     }
@@ -143,8 +145,8 @@ self.Model = (() => {
   }
 
   // One more card like the one at "at", for after a set. A coin card asks about the same coin, seen again.
-  function similar(level, seed, at) {
-    const set = cards(level, seed), missed = set[at];
+  function similar(level, seed, at, size = SET) {
+    const set = cards(level, seed, size), missed = set[at];
     if (missed.kind === 'coin') return { ...missed, side: missed.side === 'front' ? 'back' : 'front', order: [...missed.order].reverse() };
     const pick = picker(seed + at + 1), seen = new Set(set.map(c => JSON.stringify(c)));
     let next = card(level, pick);
@@ -153,10 +155,10 @@ self.Model = (() => {
   }
 
   const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
-  const fresh = () => ({ schema: SCHEMA, mode: 'guide', voice: true, done: Object.fromEntries(LEVELS.map(l => [l.id, 0])), place: null, reminders: [] });
+  const fresh = () => ({ schema: SCHEMA, mode: 'guide', voice: true, done: Object.fromEntries(LEVELS.map(l => [l.id, 0])), set: 15, place: null, reminders: [] });
 
   return {
-    id: APP.id, schema: SCHEMA, SET, LEVELS, cards, columns, borrowing, problem, COINS, newSeed, fresh, warmup, similar, MOST, LONG,
+    id: APP.id, schema: SCHEMA, SET, SIZES, LEVELS, cards, columns, borrowing, problem, COINS, newSeed, fresh, warmup, similar, MOST, LONG,
     schemaOf: value => value?.schema,
     migrations: {
       // Shape 2 adds a count for each of the five kinds of addition.
@@ -166,24 +168,26 @@ self.Model = (() => {
       // Shape 4 adds a count for each of the three kinds of coin practice.
       4: old => ({ ...old, schema: 4, done: { ...old.done, 16: 0, 17: 0, 18: 0 } }),
       // Shape 5 adds the person's own break reminders, and the extra card that follows a missed one.
-      5: old => ({ ...old, schema: 5, place: old.place && { ...old.place, again: null }, reminders: [] })
+      5: old => ({ ...old, schema: 5, place: old.place && { ...old.place, again: null }, reminders: [] }),
+      // Shape 6 adds how many cards make a set. A set already under way stays at five.
+      6: old => ({ ...old, schema: 6, set: 15, place: old.place && { ...old.place, size: 5 } })
     },
 
     /* Checks everything, and builds a new clean object with only the parts we know. It throws when something is wrong. */
     tidy(value) {
       const wrong = () => { throw new Error('This is not progress from this app.'); };
-      if (!isObject(value) || value.schema !== SCHEMA || !['guide', 'try'].includes(value.mode) || typeof value.voice !== 'boolean' || !isObject(value.done)) wrong();
+      if (!isObject(value) || value.schema !== SCHEMA || !['guide', 'try'].includes(value.mode) || typeof value.voice !== 'boolean' || !SIZES.includes(value.set) || !isObject(value.done)) wrong();
       const done = {};
       for (const { id } of LEVELS) { if (!isCount(value.done[id])) wrong(); done[id] = value.done[id]; }
       let place = null;
       if (value.place !== null) {
         const p = value.place;
-        if (!isObject(p) || !LEVELS.some(l => l.id === p.level) || !isCount(p.seed, 0xFFFFFFFF) || !isCount(p.at, SET) || !(p.again === null || isCount(p.again, SET - 1)) || (p.at === SET && p.again === null)) wrong();
-        place = { level: p.level, seed: p.seed, at: p.at, again: p.again };
+        if (!isObject(p) || !LEVELS.some(l => l.id === p.level) || !isCount(p.seed, 0xFFFFFFFF) || !SIZES.includes(p.size) || !isCount(p.at, p.size) || !(p.again === null || isCount(p.again, p.size - 1)) || (p.at === p.size && p.again === null)) wrong();
+        place = { level: p.level, seed: p.seed, at: p.at, again: p.again, size: p.size };
       }
       const list = value.reminders;
       if (!Array.isArray(list) || list.length > MOST || !list.every(r => typeof r === 'string' && r.trim() && r.length <= LONG)) wrong();
-      return { schema: SCHEMA, mode: value.mode, voice: value.voice, done, place, reminders: [...list] };
+      return { schema: SCHEMA, mode: value.mode, voice: value.voice, done, set: value.set, place, reminders: [...list] };
     }
   };
 })();

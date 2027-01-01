@@ -1,15 +1,15 @@
 'use strict';
 // What a person does in AJ Math Path.
-const { test, expect, saved, menu } = require('./site.js');
-const Model_fresh = { reminders: [], schema: 5, mode: 'guide', voice: false, done: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0, 18: 0 } };
+const { test, expect, saved, menu, fives } = require('./site.js');
+const Model_fresh = { reminders: [], set: 5, schema: 6, mode: 'guide', voice: false, done: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0, 18: 0 } };
 
 const type = async (page, n) => { for (const d of String(n)) await page.locator(`.keys [data-n="${d}"]`).click(); await page.getByRole('button', { name: 'Check' }).click(); await onward(page); };
 const onward = async page => { const next = page.locator('[data-do="next"]'); if (await next.count()) await next.click(); };
 // Works out the answer the way a person would, from what is on the screen.
-const answer = page => page.evaluate(() => { const p = JSON.parse(localStorage.getItem(`${APP.id}.data`)).place, c = Model.cards(p.level, p.seed)[p.at]; return c.answer; });
+const answer = page => page.evaluate(() => { const p = JSON.parse(localStorage.getItem(`${APP.id}.data`)).place, c = Model.cards(p.level, p.seed, p.size)[p.at]; return c.answer; });
 
 test('finish a set, see the break, and the progress is still there after closing', async ({ page, site }) => {
-  await site.open(page); await page.getByRole('button', { name: /^Count things/ }).click();
+  await site.open(page, fives); await page.getByRole('button', { name: /^Count things/ }).click();
   for (let i = 1; i <= 5; i++) { await expect(page.getByText(`Card ${i} of 5`)).toBeVisible(); await type(page, await answer(page)); }
   await expect(page.getByRole('heading', { name: 'Set finished' })).toBeVisible();
   await page.getByRole('button', { name: 'Stop for today' }).click(); await page.reload();
@@ -24,7 +24,7 @@ test('tapping blocks counts them', async ({ page, site }) => {
 });
 
 test('three misses give a hint, then the number line, then the answer', async ({ page, site }) => {
-  await site.open(page); await page.getByRole('button', { name: 'Let me try' }).click(); await page.getByRole('button', { name: /^Count forward/ }).click();
+  await site.open(page, fives); await page.getByRole('button', { name: 'Let me try' }).click(); await page.getByRole('button', { name: /^Count forward/ }).click();
   const right = await answer(page), wrong = right + 1, note = page.locator('.note');
   await expect(page.locator('.numline')).toHaveCount(0);
   await type(page, wrong); await expect(note).toContainText('1 more'); await type(page, wrong); await expect(page.locator('.numline')).toBeVisible();
@@ -33,7 +33,7 @@ test('three misses give a hint, then the number line, then the answer', async ({
 });
 
 test('a stopped card is kept, and Back goes to the first screen', async ({ page, site }) => {
-  await site.open(page); await page.getByRole('button', { name: /^Count backward/ }).click(); await type(page, await answer(page));
+  await site.open(page, fives); await page.getByRole('button', { name: /^Count backward/ }).click(); await type(page, await answer(page));
   await page.goBack(); await expect(page.getByRole('heading', { name: 'Counting' })).toBeVisible();
   await page.reload(); await page.getByRole('button', { name: 'Keep going: Count backward, card 2' }).click(); await expect(page.getByText('Card 2 of 5')).toBeVisible();
 });
@@ -53,14 +53,14 @@ test('reading by itself can be turned off', async ({ page, site }) => {
 
 test('when an answer can’t be saved, the warning is not covered by praise', async ({ page, site }) => {
   await site.open(page); await page.getByRole('button', { name: /^Count forward/ }).click(); await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); }; });
-  const answer = await page.evaluate(k => { const { place } = JSON.parse(localStorage.getItem(k)); return Model.cards(place.level, place.seed)[place.at].answer; }, site.key);
+  const answer = await page.evaluate(k => { const { place } = JSON.parse(localStorage.getItem(k)); return Model.cards(place.level, place.seed, place.size)[place.at].answer; }, site.key);
   for (const digit of String(answer)) await page.locator(`[data-do="key"][data-n="${digit}"]`).click(); await page.getByRole('button', { name: 'Check' }).click(); await expect(page.locator('#ktoast')).toContainText('wouldn’t save');
 });
 
 test('14 + 7: type 11, watch the 1 carry, type 2, and the sum is 21', async ({ page, site }) => {
   await site.open(page);
   const seed = await page.evaluate(() => { for (let s = 0; ; s++) { const c = Model.cards(9, s)[0]; if (c.a === 14 && c.b === 7) return s; } });
-  await site.open(page, { [site.key]: JSON.stringify({ ...Model_fresh, place: { level: 9, seed, at: 0, again: null } }) });
+  await site.open(page, { [site.key]: JSON.stringify({ ...Model_fresh, place: { level: 9, seed, at: 0, again: null, size: 5 } }) });
   await page.locator('[data-do="resume"]').click(); await expect(page.locator('.sum .now')).toHaveText(['4', '7']);
   await type(page, 11); await expect(page.locator('.sum .carry')).toHaveText('1'); await expect(page.locator('.sum .total')).toHaveText('1');
   await type(page, 2); await expect(page.getByText('Card 2 of 5')).toBeVisible();
@@ -69,7 +69,7 @@ test('14 + 7: type 11, watch the 1 carry, type 2, and the sum is 21', async ({ p
 test('21 take away 7: the app borrows a ten, then type 4 and 1', async ({ page, site }) => {
   await site.open(page);
   const seed = await page.evaluate(() => { for (let s = 0; ; s++) { const c = Model.cards(14, s)[0]; if (c.a === 21 && c.b === 7) return s; } });
-  await site.open(page, { [site.key]: JSON.stringify({ ...Model_fresh, place: { level: 14, seed, at: 0, again: null } }) });
+  await site.open(page, { [site.key]: JSON.stringify({ ...Model_fresh, place: { level: 14, seed, at: 0, again: null, size: 5 } }) });
   await page.locator('[data-do="resume"]').click(); await expect(page.locator('.sum .now')).toHaveText(['11', '7']); await expect(page.locator('.sum .lent')).toHaveText('1'); await expect(page.locator('.note')).toContainText('Borrow a ten');
   await type(page, 4); await expect(page.locator('.sum .total')).toHaveText('4');
   await type(page, 1); await expect(page.getByText('Card 2 of 5')).toBeVisible();
@@ -78,7 +78,7 @@ test('21 take away 7: the app borrows a ten, then type 4 and 1', async ({ page, 
 test('typing 11 shows the 1 in the answer first, then slides it up to the carry spot', async ({ page, site }) => {
   await site.open(page);
   const seed = await page.evaluate(() => { for (let s = 0; ; s++) { const c = Model.cards(9, s)[0]; if (c.a === 14 && c.b === 7) return s; } });
-  await site.open(page, { [site.key]: JSON.stringify({ ...Model_fresh, place: { level: 9, seed, at: 0, again: null } }) }); await page.locator('[data-do="resume"]').click();
+  await site.open(page, { [site.key]: JSON.stringify({ ...Model_fresh, place: { level: 9, seed, at: 0, again: null, size: 5 } }) }); await page.locator('[data-do="resume"]').click();
   const one = page.locator('.keys [data-n="1"]'), entry = page.locator('.sum .typing'), up = page.locator('.sum .peek'), erase = page.locator('[data-do="erase1"]');
   await one.click(); await expect(entry).toHaveText('1'); await expect(up).toHaveCount(0);
   await one.click(); await expect(up).toHaveText('1'); await expect(entry).toHaveText('1');
@@ -86,8 +86,8 @@ test('typing 11 shows the 1 in the answer first, then slides it up to the carry 
 });
 
 test('coins: a wrong name is corrected gently, and the right one moves on', async ({ page, site }) => {
-  await site.open(page); await page.locator('[data-topic="coins"]').click(); await page.locator('[data-level="16"]').click();
-  const coin = await page.evaluate(() => { const p = JSON.parse(localStorage.getItem(`${APP.id}.data`)).place; return Model.cards(p.level, p.seed)[0].coin; });
+  await site.open(page, fives); await page.locator('[data-topic="coins"]').click(); await page.locator('[data-level="16"]').click();
+  const coin = await page.evaluate(() => { const p = JSON.parse(localStorage.getItem(`${APP.id}.data`)).place; return Model.cards(p.level, p.seed, p.size)[0].coin; });
   const other = coin === 'dime' ? 'penny' : 'dime';
   await page.locator(`[data-do="pick"][data-coin="${other}"]`).click(); await expect(page.locator('.note')).toContainText('Not yet'); await expect(page.getByText('Card 1 of 5')).toBeVisible();
   await page.locator(`[data-do="pick"][data-coin="${coin}"]`).click(); await onward(page); await expect(page.getByText('Card 2 of 5')).toBeVisible();
@@ -135,18 +135,18 @@ test('a warm-up is three counting cards that don’t count toward progress', asy
 });
 
 test('missing a card twice brings one similar card at the end of the set, even after stopping', async ({ page, site }) => {
-  await site.open(page); await page.getByRole('button', { name: /^Count forward/ }).click();
+  await site.open(page, fives); await page.getByRole('button', { name: /^Count forward/ }).click();
   const right = await answer(page); await type(page, right + 1); await type(page, right + 1); await type(page, right);
   for (let i = 2; i <= 5; i++) { await expect(page.getByText(`Card ${i} of 5`)).toBeVisible(); await type(page, await answer(page)); }
   await expect(page.getByText('One more like an earlier one')).toBeVisible();
   await page.reload(); await page.locator('[data-do="resume"]').click(); await expect(page.getByText('One more like an earlier one')).toBeVisible();
-  await type(page, await page.evaluate(() => { const p = JSON.parse(localStorage.getItem(`${APP.id}.data`)).place; return Model.similar(p.level, p.seed, p.again).answer; }));
+  await type(page, await page.evaluate(() => { const p = JSON.parse(localStorage.getItem(`${APP.id}.data`)).place; return Model.similar(p.level, p.seed, p.again, p.size).answer; }));
   await expect(page.getByRole('heading', { name: 'Set finished' })).toBeVisible();
   expect((await saved(page, site.key)).done[2]).toBe(6);
 });
 
 test('a ready-made reminder is chosen by tapping, shown at the break, and can be removed', async ({ page, site }) => {
-  await site.open(page); await menu(page, 'Break reminders'); await expect(page.locator('#ksheet input')).toHaveCount(0);
+  await site.open(page, fives); await menu(page, 'Break reminders'); await expect(page.locator('#ksheet input')).toHaveCount(0);
   const water = page.getByRole('button', { name: 'Get a drink of water.' }); await water.click(); await expect(water).toHaveAttribute('aria-pressed', 'true');
   await page.reload(); expect((await saved(page, site.key)).reminders).toEqual(['Get a drink of water.']);
   await page.getByRole('button', { name: /^Count things/ }).click();
@@ -203,7 +203,7 @@ test('feedback is off: nothing can be sent, and nothing is stored to send later'
 test('About this app gives credit in the right order', async ({ page, site }) => { await site.open(page); await menu(page, 'About this app'); await expect(page.locator('#ksheet dt')).toHaveText(['Jim Perry', 'Claude']); });
 
 test('a card can be worked from the keyboard', async ({ page, site }) => {
-  await site.open(page); await page.getByRole('button', { name: /^Count forward/ }).focus(); await page.keyboard.press('Enter');
+  await site.open(page, fives); await page.getByRole('button', { name: /^Count forward/ }).focus(); await page.keyboard.press('Enter');
   for (const d of String(await answer(page))) { await page.locator(`.keys [data-n="${d}"]`).focus(); await page.keyboard.press('Enter'); }
   await page.getByRole('button', { name: 'Check' }).focus(); await page.keyboard.press('Enter'); await expect(page.getByRole('button', { name: 'Next' })).toBeFocused(); await page.keyboard.press('Enter'); await expect(page.getByText('Card 2 of 5')).toBeVisible();
   await page.getByRole('button', { name: 'Menu', exact: true }).focus(); await page.keyboard.press('Enter'); await expect(page.locator('#sheet-title')).toBeFocused();
@@ -212,7 +212,7 @@ test('a card can be worked from the keyboard', async ({ page, site }) => {
 
 test('it can be used by touch', async ({ page, site, hasTouch }) => {
   test.skip(!hasTouch, 'Only on phone sizes.');
-  await site.open(page); await page.getByRole('button', { name: /^Count forward/ }).tap();
+  await site.open(page, fives); await page.getByRole('button', { name: /^Count forward/ }).tap();
   for (const d of String(await answer(page))) await page.locator(`.keys [data-n="${d}"]`).tap();
   await page.getByRole('button', { name: 'Check' }).tap(); await page.getByRole('button', { name: 'Next' }).tap(); await expect(page.getByText('Card 2 of 5')).toBeVisible();
   await page.getByRole('button', { name: 'Menu', exact: true }).tap(); await expect(page.locator('#ksheet')).toBeVisible(); await page.touchscreen.tap(20, 20); await expect(page.locator('#ksheet')).toBeHidden();
@@ -221,8 +221,8 @@ test('it can be used by touch', async ({ page, site, hasTouch }) => {
 const blocks = page => page.locator('.blocks button');
 // Some cards have only one block, which can't show a wrong tap or a different order. So these tests start on a card with at least three.
 const openThings = async (page, site, mode) => {
-  await site.open(page);
-  await page.evaluate(guide => { let seed = 0; while (Model.cards(1, seed)[0].answer < 3) seed++; localStorage.setItem(`${APP.id}.data`, JSON.stringify({ ...Model.fresh(), mode: guide ? 'guide' : 'try', place: { level: 1, seed, at: 0, again: null } })); }, mode === 'Guide me');
+  await site.open(page, fives);
+  await page.evaluate(guide => { let seed = 0; while (Model.cards(1, seed)[0].answer < 3) seed++; localStorage.setItem(`${APP.id}.data`, JSON.stringify({ ...Model.fresh(), mode: guide ? 'guide' : 'try', place: { level: 1, seed, at: 0, again: null, size: 5 } })); }, mode === 'Guide me');
   await page.reload(); await page.locator('[data-do="resume"]').click();
 };
 
