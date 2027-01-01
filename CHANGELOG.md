@@ -2,6 +2,11 @@
 
 What changed in each version, for developers. People see the notes in `version.js`.
 
+## [1.6.0] - 2027-01-01
+
+### Added
+- Blocks on addition and subtraction cards can be tapped to count on or count down.
+
 ## [1.5.0] - 2027-01-01
 
 ### Changed

@@ -135,7 +135,7 @@
     if (card.kind === 'sub') return takeaway(card, places, digit, now, cells, done);
     const number = n => cells('', place => `<span class="${now(place) && digit(n, place) !== '' ? 'now' : ''}">${digit(n, place)}</span>`);
     return `<div class="sum w${wide}" role="img" aria-label="${card.a} plus ${card.b}">
-      <b></b>${cells('', place => (carried(place) ? '<span class="carry">1</span>' : peek(card, place) || '<span></span>'))}
+      ${card.steps.length > 1 ? `<b></b>${cells('', place => (carried(place) ? '<span class="carry">1</span>' : peek(card, place) || '<span></span>'))}` : ''}
       <b></b>${number(card.a)}<b>+</b>${number(card.b)}<hr>
       <b></b>${cells('', place => (done || place < 10 ** col ? `<span class="total">${digit(card.answer, place)}</span>` : entry(card, place) || '<span></span>'))}</div>`;
   }
@@ -157,25 +157,54 @@
     };
     const bottom = place => { const own = digit(card.b, place); return `<span class="${own !== '' && now(place) ? 'now' : ''}">${own}</span>`; };
     return `<div class="sum w${places.length}" role="img" aria-label="${card.a} take away ${card.b}">
-      <b></b>${cells('', above)}<b></b>${cells('', top)}<b>−</b>${cells('', bottom)}<hr>
+      ${card.steps.length > 1 ? `<b></b>${cells('', above)}` : ''}<b></b>${cells('', top)}<b>−</b>${cells('', bottom)}<hr>
       <b></b>${cells('', place => (done || place < 10 ** col ? `<span class="total">${digit(card.answer, place)}</span>` : entry(card, place) || '<span></span>'))}</div>`;
   }
 
   // Blocks for the column being worked, one group for each number. Tens are drawn as rods. Show me lights them one by one.
   const tensLabel = step => (step.col === 'tens' ? '<p class="tenslabel">Tens: each tall block is ten</p>' : '');
-  function groups(step, kind) {
+  // The blocks for one column. Guide me counts on (or down) one shaded block at a time, the same step as Show me.
+  // Let me try takes any order, and remembers which blocks were tapped in `picked`.
+  function groups(step, kind, guide, steps) {
+    const ordered = guide || shown > 0, done = Math.max(0, steps - 1), rods = step.col === 'tens' ? 'rods' : '';
+    const block = (i, cls, n, words) => `<button type="button" data-do="block" data-i="${i}" class="${cls}" aria-label="${words}">${n}</button>`;
+    let i = 0, inside;
     if (kind === 'sub') {
-      const [from, less] = step.parts, gone = Math.max(0, shown - 1);
-      return `${tensLabel(step)}<div class="groups ${step.col === 'tens' ? 'rods' : ''}" aria-hidden="true"><span class="group">${Array.from({ length: from }, (_, i) => `<i class="${i >= from - gone ? 'gone' : i >= from - less ? 'going' : ''}"></i>`).join('')}</span></div>`;
+      const [from, less] = step.parts;
+      inside = `<span class="group ${from > 10 ? 'w7' : ''}">${Array.from({ length: from }, (_, at) => {
+        const gone = ordered ? at >= from - Math.min(done, less) : picked.includes(at), going = at >= from - less, next = guide && done < less && at === from - 1 - done;
+        return block(at, gone ? 'gone' : next ? 'going next' : going ? 'going' : '', guide && !gone ? at + 1 : '', gone ? 'Taken away' : next ? 'Block to take away next' : going ? 'Block to take away' : `Block ${at + 1}`);
+      }).join('')}</span>`;
+    } else {
+      const lit = ordered && steps ? step.parts[0] + done : 0;
+      inside = step.parts.map(size => `<span class="group ${size > 9 ? 'w5' : `w${Math.min(size, 3)}`}">${Array.from({ length: size }, () => {
+        const at = i++, n = ordered ? (at < lit ? at + 1 : 0) : picked.indexOf(at) + 1, next = guide && at === lit;
+        return block(at, n ? 'lit' : next ? 'next' : '', n || '', n ? `Block ${n}` : next ? 'Block to tap next' : 'Block');
+      }).join('')}</span>`).join('');
     }
-    const lit = shown > 0 ? step.parts[0] + shown - 1 : 0;
-    let i = 0;
-    return `${tensLabel(step)}<div class="groups ${step.col === 'tens' ? 'rods' : ''}" aria-hidden="true">${step.parts.map(n => `<span class="group">${Array.from({ length: n }, () => `<i class="${i++ < lit ? 'lit' : ''}"></i>`).join('')}</span>`).join('')}</div>`;
+    return `${tensLabel(step)}<div class="groups ${rods}" role="group" aria-label="Blocks">${inside}</div>`;
   }
+  // How far along the count is. Guide me begins with the first number already counted.
+  const stepsShown = () => (state.mode === 'guide' ? Math.max(1, shown) : shown);
+  ACTIONS.block = b => {
+    const card = current(), step = card.steps[col], at = Number(b.dataset.i), focus = `[data-do="block"][data-i="${at}"]`, guide = state.mode === 'guide';
+    const [first, second] = step.parts, sub = card.kind === 'sub';
+    const tell = words => { nudge = words; redraw(focus); aloud(words); };
+    if (guide) {
+      const done = stepsShown() - 1, next = sub ? first - 1 - done : first + done, left = sub ? done < second : next < step.total;
+      if (!left) return;
+      if (at !== next) return tell('Tap the shaded block.');
+      shown = done + 2; nudge = ''; redraw(focus); aloud(String(sub ? first - done - 1 : next + 1)); return;
+    }
+    if (sub && at < first - second) return tell('Tap a block with a dashed edge.');
+    if (shown) { shown = 0; picked = []; }
+    if (picked.includes(at)) return;
+    picked.push(at); nudge = ''; redraw(focus); aloud(String(sub ? first - picked.length : picked.length));
+  };
   // Counting on: start at the first number, then one hop for each tap of Show me.
   function hops(step) {
     const from = step.parts[0], way = step.total < from ? -1 : 1;
-    return `<ol class="numline" aria-label="Number line">${Array.from({ length: Math.abs(step.total - from) + 1 }, (_, i) => `<li class="${i < shown ? 'lit' : ''}">${from + way * i === step.total && i >= shown ? '?' : from + way * i}</li>`).join('')}</ol>`;
+    return `<ol class="numline" aria-label="Number line">${Array.from({ length: Math.abs(step.total - from) + 1 }, (_, i) => `<li class="${i < stepsShown() ? 'lit' : ''}">${from + way * i === step.total && i >= stepsShown() ? '?' : from + way * i}</li>`).join('')}</ol>`;
   }
 
   // A number line from the first shown number up to the answer, one hop for each tap of Show me.
@@ -199,7 +228,7 @@
     const picture = card.kind === 'coin'
       ? coinCard(card, helping)
       : step
-      ? `${stepList(card)}${paper(card)}${groups(step, card.kind)}${helping ? hops(step) : ''}`
+      ? `${stepList(card)}${paper(card)}${groups(step, card.kind, guide, stepsShown())}${helping ? hops(step) : ''}`
       : card.kind === 'things'
       ? blockGrid(card, guide)
       : `<p class="row">${card.row.map(n => `<span>${n ?? (typed || '?')}</span>`).join('')}</p>${helping ? line(card) : ''}`;
@@ -293,7 +322,7 @@
     if (card.kind === 'coin') { shown = 1; redraw('[data-do="showme"]'); aloud(Model.COINS.map(c => `${c.name}, ${worth(c.id)}`).join('. ')); return; }
     if (card.steps) {
       const step = card.steps[col], from = step.parts[0], way = step.total < from ? -1 : 1;
-      shown = shown > Math.abs(step.total - from) ? 1 : shown + 1; redraw('[data-do="showme"]'); aloud(String(from + way * (shown - 1))); return;
+      shown = stepsShown() > Math.abs(step.total - from) ? 1 : stepsShown() + 1; nudge = ''; redraw('[data-do="showme"]'); aloud(String(from + way * (shown - 1))); return;
     }
     const all = card.row.map(n => n ?? card.answer), last = card.row.indexOf(null) + 1;
     shown = shown >= last ? 1 : shown + 1; redraw('[data-do="showme"]'); aloud(String(all[shown - 1]));
@@ -307,7 +336,7 @@
     if (step && col < card.steps.length - 1) {
       const carry = card.kind === 'add' ? Math.floor(step.total / 10) : 0;
       told = carry ? `${step.total}. Write ${step.total % 10}, and carry ${carry} to the ${card.steps[col + 1].col}.` : `${step.total}. Write ${step.total}.`;
-      col++; typed = ''; misses = 0; shown = 0;
+      col++; typed = ''; misses = 0; shown = 0; picked = []; nudge = '';
       const next = borrowed(card); told = `${told} ${next}`.trim(); redraw('[data-do="checkit"]'); aloud(`${told} ${question(card)}`); return;
     }
     finish(card);
@@ -420,8 +449,8 @@
   /* ---------- Help and the first-use walkthrough ---------- */
   const HELP = [
     ['Counting practice', ['Choose <b>Counting</b>. Then choose <b>Guide me</b> to see help first, or <b>Let me try</b> to work on your own. Then pick a kind of counting.', 'Type with the big number buttons and tap <b>Check</b>. <b>Show me</b> and <b>Count with me</b> go one step for each tap.']],
-    ['Addition', ['Choose <b>Addition</b> on the first screen. Bigger numbers are added one column at a time, starting on the right.', 'When a column makes ten or more, the app carries the 1 for you to see.']],
-    ['Subtraction', ['Choose <b>Subtraction</b> on the first screen. What’s left is called the difference.', 'When the top number is too small, the app borrows a ten and shows where it came from.']],
+    ['Addition', ['Choose <b>Addition</b> on the first screen. Bigger numbers are added one column at a time, starting on the right.', 'When a column makes ten or more, the app carries the 1 for you to see.', 'Tap the blocks to count. With <b>Guide me</b>, tap the shaded one each time. With <b>Let me try</b>, tap in any order.']],
+    ['Subtraction', ['Choose <b>Subtraction</b> on the first screen. What’s left is called the difference.', 'When the top number is too small, the app borrows a ten and shows where it came from.', 'Tap the blocks to count. With <b>Guide me</b>, tap the shaded one each time. With <b>Let me try</b>, tap in any order.']],
     ['Coins', ['Choose <b>Coins</b> on the first screen. <b>Show me</b> puts all four coins side by side with their names and worth.', 'The pictures are photos of real coins, sized to match each other. Coins from other years can look a little different. Practice with real coins too.']],
     ['Solve It With Me', ['Type any two numbers up to 99, choose <b>Addition (+)</b> or <b>Subtraction (−)</b>, then tap <b>Start</b>. The app coaches you; it doesn’t just give the answer. When you finish, your sum stays on the screen with each column written out.', 'Your own problems are not saved.']],
     ['Warm up and check-in', ['On the first screen you can say how today is going. It only changes what’s suggested, and isn’t saved.', '<b>Warm up</b> is three easy counting cards that don’t count toward your progress.']],
