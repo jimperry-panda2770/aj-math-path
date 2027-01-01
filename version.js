@@ -6,7 +6,7 @@ self.APP = {
   // Names the saved information on people's phones. Once an app is published, NEVER change it, or they lose sight of their data.
   id: 'aj-math-path',
   name: 'AJ Math Path',
-  version: '1.2.0',
+  version: '1.3.0',
   // The template version this app was last matched with. The update-from-template skill changes it.
   template: '1.3.3',
   url: 'https://jimperry-panda2770.github.io/aj-math-path/',
@@ -36,6 +36,11 @@ self.APP = {
   testing: true,
 
   notes: [
+    { version: '1.3.0', date: 'December 31, 2026', main: 'Clearer names, and Solve It With Me looks like a sum on paper.', items: [
+      'Adding is now Addition, and Subtracting is now Subtraction.',
+      'Solve It With Me stacks your two numbers, with the plus or minus sign beside them.',
+      'Tall blocks are labeled Tens and show the ten pieces inside.'
+    ] },
     { version: '1.2.0', date: 'December 31, 2026', main: 'You can now send feedback and vote on ideas.', items: [
       'Tap the speech bubble to send feedback.',
       'Vote on ideas is in the Menu.',

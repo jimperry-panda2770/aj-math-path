@@ -2,6 +2,13 @@
 
 What changed in each version, for developers. People see the notes in `version.js`.
 
+## [1.3.0] - 2026-12-31
+
+### Changed
+- Topics are named Addition and Subtraction.
+- Solve It With Me is laid out like a paper sum, with Addition (+) and Subtraction (−).
+- Tens blocks are labeled and divided into ten.
+
 ## [1.2.0] - 2026-12-31
 
 ### Added

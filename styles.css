@@ -95,8 +95,9 @@ main .btn.main { background: var(--acc); color: var(--accI); }
 .group { display: grid; grid-template-columns: repeat(5, 1.2rem); gap: .2rem; align-content: start; }
 .groups i { height: 1.2rem; border: 2px solid var(--edge); border-radius: 4px; background: var(--card); }
 .rods .group { grid-template-columns: repeat(5, .7rem); }
-.rods i { height: 2.4rem; }
-.groups .lit { background: var(--acc); border-color: var(--acc); }
+.rods i { height: 2.4rem; background-image: repeating-linear-gradient(to bottom, transparent 0 calc(10% - 1px), var(--edge) calc(10% - 1px) 10%); }
+.tenslabel { text-align: center; font-weight: 700; }
+.groups .lit { background-color: var(--acc); border-color: var(--acc); }
 @media (prefers-reduced-motion: reduce) { .numline .lit { transition: none; } .sum .peek.slide, .sum .lent { animation: none; } }
 
 /* Cards sit closer together, so the number buttons stay on screen */
@@ -104,9 +105,12 @@ main.card { gap: .45rem; padding-top: .6rem; padding-bottom: calc(.6rem + env(sa
 main.card .answer { min-height: 2.5rem; }
 main.card .keys button { min-height: 2.9rem; }
 main.card .rods i { height: 2rem; }
-/* Solve It With Me: the two boxes for the person's numbers */
-main .box { display: flex; justify-content: space-between; align-items: center; }
-.box b { font-size: 1.8rem; min-width: 3rem; text-align: right; }
+main.card .tenslabel { margin: 0; font-size: .95rem; }
+/* Solve It With Me: the person's two numbers, set out like a sum on paper */
+.problem { display: grid; grid-template-columns: 2.5rem 8rem; justify-content: center; align-items: center; gap: .4rem; padding-bottom: .5rem; border-bottom: 4px solid var(--edge); width: fit-content; margin-inline: auto; }
+.problem .box { grid-column: 2; justify-content: flex-end; font-size: 2rem; font-weight: 700; }
+.problem .sign { grid-column: 1; grid-row: 2; font-size: 2rem; font-weight: 700; text-align: center; }
+.problem .box:last-child { grid-row: 2; }
 
 /* Check-in, step list and own reminders */
 .checkin { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4rem; }
