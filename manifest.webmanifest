@@ -1,8 +1,8 @@
 {
-  "id": "/PWA-Template/",
-  "name": "PWA Starter",
-  "short_name": "Starter",
-  "description": "A simple list that works without a signal. The starting point for new apps.",
+  "id": "/aj-math-path/",
+  "name": "AJ Math Path",
+  "short_name": "Math Path",
+  "description": "Gentle math practice for everyday life: counting, adding, taking away and coins. Works without a signal.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",
@@ -10,8 +10,23 @@
   "background_color": "#eff0f8",
   "theme_color": "#272b63",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

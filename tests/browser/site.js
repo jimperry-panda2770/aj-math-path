@@ -54,6 +54,14 @@ const test = base.test.extend({
 
 const saved = (page, key) => page.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
 const menu = async (page, name) => { await page.getByRole('button', { name: 'Menu', exact: true }).click(); await page.locator('#ksheet .menu').getByRole('button', { name }).click(); }; // a line in the menu, not the speech bubble above it
-const addItem = async (page, text) => { await page.getByLabel('Add to the list').fill(text); await page.getByRole('button', { name: 'Add', exact: true }).click(); };
+// Answers one card correctly, the way a person would, so that something new is saved.
+const type = async (page, number) => { for (const digit of String(number)) await page.locator(`[data-do="key"][data-n="${digit}"]`).click(); };
+const rightAnswer = page => page.evaluate(k => { const { place } = JSON.parse(localStorage.getItem(k)); return Model.cards(place.level, place.seed)[place.at].answer; }, `${APP.id}.data`);
+const answerCard = async page => {
+  const level = page.locator('[data-do="level"][data-level="2"]'), go = page.locator('[data-do="resume"]');
+  if (await level.isVisible()) await ((await go.isVisible()) ? go : level).click();
+  await type(page, await rightAnswer(page)); await page.getByRole('button', { name: 'Check' }).click();
+};
+const done = value => Object.values(value.done).reduce((sum, n) => sum + n, 0);
 
-module.exports = { test, expect: base.expect, APP, ROOT, FOLDER, saved, menu, addItem };
+module.exports = { test, expect: base.expect, APP, ROOT, FOLDER, saved, menu, type, rightAnswer, answerCard, done };

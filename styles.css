@@ -51,16 +51,81 @@ main { max-width: 42rem; margin: 0 auto; padding: 1rem 1rem calc(1.5rem + env(sa
 main .btn { min-height: 3rem; padding: .5rem 1.1rem; border: 2px solid var(--acc); border-radius: 12px; background: var(--card); color: var(--acc); font-weight: 700; }
 main .btn.main { background: var(--acc); color: var(--accI); }
 
-#add { display: flex; flex-wrap: wrap; gap: .5rem; }
-#add input { flex: 1 1 11rem; min-height: 3rem; padding: .5rem .8rem; border: 2px solid var(--edge); border-radius: 12px; background: var(--card); font-size: max(1em, 16px); }
-#add input::placeholder { color: var(--dim); opacity: 1; }
-#items { display: grid; gap: .5rem; }
-#items li { display: flex; align-items: center; gap: .3rem; padding-left: .8rem; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
-#items label { flex: 1; display: flex; align-items: center; gap: .8rem; min-height: 3.2rem; padding: .4rem 0; cursor: pointer; }
-#items label span { overflow-wrap: anywhere; }
-#items input { width: 1.5rem; height: 1.5rem; flex: none; accent-color: var(--acc); }
-#items li:has(:checked) span { text-decoration: line-through; color: var(--dim); }
-#items .bin { width: 3rem; height: 3rem; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--dim); }
+/* Counting screens */
+.pair { display: flex; flex-wrap: wrap; gap: .5rem; }
+.pair .btn { flex: 1 1 9rem; }
+.wide { width: 100%; }
+.levels { display: grid; gap: .5rem; }
+.levels .btn { display: grid; text-align: left; }
+.levels span { font-weight: 400; }
+.row { display: flex; justify-content: center; gap: .5rem; font-size: 1.8rem; font-weight: 700; }
+.row span { flex: 1; max-width: 4.5rem; padding: .4rem 0; text-align: center; border: 2px solid var(--edge); border-radius: 12px; background: var(--card); }
+.blocks { display: grid; grid-template-columns: repeat(5, minmax(0, 3.4rem)); justify-content: center; gap: .4rem; }
+.blocks button { aspect-ratio: 1; min-height: 44px; border: 2px solid var(--edge); border-radius: 10px; background: var(--card); font-size: 1.4rem; font-weight: 700; }
+.blocks .lit { background: var(--acc); color: var(--accI); }
+.numline { display: flex; flex-wrap: wrap; justify-content: space-between; margin: 0; padding: .3rem 0 0; list-style: none; border-top: 3px solid var(--edge); }
+.numline li { padding: .2rem .6rem; border: 2px solid transparent; border-radius: 999px; font-weight: 700; }
+.numline .lit { background: var(--acc); color: var(--accI); transition: background .4s, color .4s; }
+.note { min-height: 1.4em; text-align: center; }
+.answer { display: block; min-height: 3rem; font-size: 2rem; font-weight: 700; text-align: center; border-bottom: 3px solid var(--acc); }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
+.keys button { min-height: 3.2rem; border: 2px solid var(--edge); border-radius: 12px; background: var(--card); font-size: 1.4rem; font-weight: 700; }
+.keys .go { border-color: var(--acc); background: var(--acc); color: var(--accI); }
+/* A sum written in columns, its blocks, and the carried ten dropping into place */
+.sum { display: grid; grid-template-columns: repeat(3, 2.6rem); justify-content: center; text-align: center; font-size: 1.9rem; font-weight: 700; line-height: 1.25; }
+.sum > * { min-height: 1.25em; border-radius: 8px; }
+.sum.w1 { grid-template-columns: repeat(2, 2.6rem); }
+.sum.w3 { grid-template-columns: repeat(4, 2.6rem); }
+.sum .now { background: var(--acc); color: var(--accI); }
+.sum .carry { font-size: 1.3rem; border: 2px dashed var(--acc); color: var(--acc); }
+.sum .typing, .sum .peek { border: 2px dashed var(--edge); }
+.sum .peek { font-size: 1.3rem; }
+.sum .peek.slide { animation: carry .9s ease-out; }
+.sum hr { grid-column: 1 / -1; width: 100%; min-height: 0; margin: .15rem 0; border: 0; border-top: 3px solid var(--ink); }
+/* Borrowing: the lending digit is crossed out, and what is left drops in above it */
+.sum .struck { text-decoration: line-through .2rem; color: var(--dim); }
+.sum .lent { font-size: 1.3rem; border: 2px dashed var(--acc); color: var(--acc); animation: borrow 1s ease-out; }
+.sum .lent.now { background: var(--acc); color: var(--accI); }
+@keyframes borrow { from { transform: translateY(1.9rem); } }
+.groups .going { border-style: dashed; }
+.groups .gone { opacity: .25; }
+@keyframes carry { from { transform: translate(2.6rem, 5.5rem); } }
+.groups { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem 1.2rem; }
+.group { display: grid; grid-template-columns: repeat(5, 1.2rem); gap: .2rem; align-content: start; }
+.groups i { height: 1.2rem; border: 2px solid var(--edge); border-radius: 4px; background: var(--card); }
+.rods .group { grid-template-columns: repeat(5, .7rem); }
+.rods i { height: 2.4rem; }
+.groups .lit { background: var(--acc); border-color: var(--acc); }
+@media (prefers-reduced-motion: reduce) { .numline .lit { transition: none; } .sum .peek.slide, .sum .lent { animation: none; } }
+
+/* Cards sit closer together, so the number buttons stay on screen */
+main.card { gap: .45rem; padding-top: .6rem; padding-bottom: calc(.6rem + env(safe-area-inset-bottom)); }
+main.card .answer { min-height: 2.5rem; }
+main.card .keys button { min-height: 2.9rem; }
+main.card .rods i { height: 2rem; }
+/* Solve It With Me: the two boxes for the person's numbers */
+main .box { display: flex; justify-content: space-between; align-items: center; }
+.box b { font-size: 1.8rem; min-width: 3rem; text-align: right; }
+
+/* Check-in, step list and own reminders */
+.checkin { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4rem; }
+.checkin .btn { flex: 1; }
+.checkin.said p { flex: 1 1 14rem; }
+.checkin.said .btn { flex: none; }
+.steps { display: flex; justify-content: center; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.steps li { display: flex; gap: .4rem; align-items: center; padding: .1rem .7rem; border: 2px solid var(--line); border-radius: 999px; font-size: .9rem; }
+.steps [aria-current] { border-color: var(--acc); }
+.reminders { display: grid; gap: .4rem; }
+.reminders li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+
+/* Coins */
+.stand-in { text-align: center; }
+.shown { display: flex; justify-content: center; min-height: 100px; align-items: center; }
+.coin { display: block; flex: none; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.choices.coins button { display: grid; place-items: center; min-height: 8rem; border: 2px solid var(--edge); border-radius: 14px; background: var(--card); }
+.coinchart { display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem; align-items: end; text-align: center; font-size: .9rem; }
+.coinchart li { display: grid; justify-items: center; }
 
 /* The swatch for each theme tile */
 .sw-indigo i { background: linear-gradient(90deg, #272b63 50%, #ef8a2e 0); }

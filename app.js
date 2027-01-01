@@ -1,6 +1,5 @@
 'use strict';
-/* The starter app: a simple list. Replace this file with your own app, and keep the pieces you need.
-   Each part marked "Optional" can be removed on its own. See "What is optional" in docs/architecture.md. */
+/* The screens of AJ Math Path, and what each tap does. The counting rules are in model.js. */
 {
   const { $, esc, ACTIONS, open, allSafe, close, ask, row, toast, say, icon, store, talkBtn } = Kit; // the shared kit. See docs/kit.md
   const data = Data.create(Model, { appVersion: APP.version });
@@ -8,15 +7,18 @@
   const voting = !!APP.inbox && typeof Vote === 'object'; // Optional: voting needs vote.js and a feedback address
   let loaded = data.load(), state = loaded.state;
 
-  // Builds page parts from plain text. What people type is always added this way, never as HTML.
-  function el(tag, props = {}, ...children) {
-    const node = document.createElement(tag);
-    for (const [name, value] of Object.entries(props)) if (name in node) node[name] = value; else node.setAttribute(name, value);
-    node.append(...children);
-    return node;
-  }
-  const things = n => `${n} ${n === 1 ? 'thing' : 'things'}`;
+  const solved = value => Object.values(value.done).reduce((sum, n) => sum + n, 0);
+  const cardsWord = n => `${n} ${n === 1 ? 'card' : 'cards'}`;
   const when = at => new Date(at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+  const BREAKS = ['Take a sip of water.', 'Stretch your arms and shoulders.', 'Rest your eyes. Look at something far away.', 'Take three slow breaths.'];
+  // These are for this visit only, and are never saved.
+  let own = null, entry2 = { a: '', b: '', op: 'add', box: 'a', note: '' }; // a problem the person types, and what they've typed so far
+  let feeling = '', warm = null; // today's check-in and the warm-up: for this visit only
+  const current = () => (warm ? warm.deck[warm.at] : own || deck[state.place.at]);
+  const topicOf = level => (level > 15 ? 'coins' : level > 10 ? 'sub' : level > 5 ? 'add' : 'count');
+  const TOPICS = { count: 'Counting', add: 'Adding', sub: 'Subtracting', coins: 'Coins' };
+  let topic = topicOf(state?.place?.level), col = 0, told = '';
+  let screen = 'home', deck = [], typed = '', misses = 0, shown = 0, counted = 0, setsNow = 0;
 
   function save() {
     if (data.save(state)) return true;
@@ -28,64 +30,301 @@
   /* ---------- Screens ---------- */
   // A picture for feedback covers everything, except parts marked data-safe. Mark only the app's own fixed words, never anything people type.
   const header = () => `<header class="top" data-safe><b>${esc(APP.name)}</b>${talkBtn()}<button type="button" data-do="help" aria-label="Help">${icon('help')}</button><button type="button" data-do="menu" aria-label="Menu">${icon('more')}</button></header>`;
+  const title = text => `<div class="titled"><h1 tabindex="-1" data-safe>${text}</h1><button class="rd" type="button" data-do="read" aria-label="Read this screen aloud">${icon('aloud')}</button></div>`;
+  const button = (action, words, extra = '') => `<button class="btn ${extra}" type="button" data-do="${action}">${words}</button>`;
+  const aloud = text => { if (state.voice) Kit.speak(text); };
 
   function draw() {
     if (!state) { drawTrouble(); return; }
-    main.innerHTML = `${header()}<main id="main"><div class="titled"><h1 tabindex="-1" data-safe>My list</h1><button class="rd" type="button" data-do="read" aria-label="Read this screen aloud">${icon('aloud')}</button></div>
-      <form id="add"><label class="sr" for="new">Add to the list</label><input id="new" maxlength="${Model.LONGEST}" placeholder="Add to the list" autocomplete="off" enterkeyhint="done"><button class="btn main" type="submit" data-safe>Add</button></form>
-      <p id="left" class="soft"></p><ul id="items"></ul></main>`;
-    $('#add').addEventListener('submit', add);
-    drawItems();
+    ({ home: drawHome, card: drawCard, rest: drawRest, solve: drawSolve, solved: drawSolved })[screen]();
   }
 
-  function drawItems() {
-    const list = $('#items'), left = state.items.filter(i => !i.done).length;
-    $('#left').textContent = !state.items.length ? 'Nothing here yet. Add the first thing above.' : left ? `${things(left)} left to do` : 'All done!';
-    list.replaceChildren(...state.items.map(item => {
-      const box = el('input', { type: 'checkbox', checked: item.done });
-      box.addEventListener('change', () => { item.done = box.checked; save(); drawItems(); $(`[data-item="${item.id}"] input`)?.focus(); });
-      const remove = el('button', { type: 'button', className: 'bin', 'aria-label': `Delete ${item.text}` });
-      remove.innerHTML = icon('bin');
-      remove.addEventListener('click', () => ask('Delete this?', item.text, 'Delete', () => { state.items = state.items.filter(i => i !== item); save(); drawItems(); $('h1').focus(); toast('Deleted.'); }, { danger: true }));
-      return el('li', { 'data-item': item.id, 'data-read': `${item.text}. ${item.done ? 'Done.' : ''}` }, el('label', {}, box, el('span', { textContent: item.text })), remove);
-    }));
+  function drawHome() {
+    screen = 'home'; own = null; warm = null;
+    const place = state.place, pickTopic = (id, words) => `<button class="btn ${topic === id ? 'main' : ''}" type="button" data-do="topic" data-topic="${id}" aria-pressed="${topic === id}">${words}</button>`, mode = (id, words) => `<button class="btn ${state.mode === id ? 'main' : ''}" type="button" data-do="mode" data-mode="${id}" aria-pressed="${state.mode === id}">${words}</button>`;
+    main.innerHTML = `${header()}<main id="main">${title(TOPICS[topic])}
+      <div class="pair" role="group" aria-label="What to practice">${Object.entries(TOPICS).map(([id, words]) => pickTopic(id, words)).join('')}</div>
+      <div class="pair" role="group" aria-label="How to practice">${mode('guide', 'Guide me')}${mode('try', 'Let me try')}</div>
+      <div class="pair">${button('warmup', 'Warm up')}${button('solve', 'Solve It With Me')}</div>
+      ${checkin()}
+      ${place ? button('resume', `Keep going: ${Model.LEVELS[place.level - 1].name}, ${place.at < Model.SET ? `card ${place.at + 1}` : 'one more card'}`, 'main wide') : ''}
+      <ul class="levels">${Model.LEVELS.filter(l => topicOf(l.id) === topic).map(l => `<li><button class="btn wide" type="button" data-do="level" data-level="${l.id}"><b>${l.name}</b><span>${l.about}${state.done[l.id] ? `. ${cardsWord(state.done[l.id])} done` : ''}</span></button></li>`).join('')}</ul></main>`;
   }
 
-  function add(event) {
-    event.preventDefault();
-    const field = $('#new'), text = Model.clean(field.value);
-    if (!text) { say('Type something first.'); field.focus(); return; }
-    if (state.items.length >= Model.MOST) { toast('The list is full. Delete something first.'); return; }
-    state.items.push(Model.newItem(text));
-    if (save()) field.value = ''; else state.items.pop();
-    drawItems(); field.focus();
+  // How today is going. It only changes what is offered, and is never saved.
+  const FEELINGS = { good: 'Good to hear. Pick any practice.', okay: 'That’s fine. A warm-up is there if you’d like one.', hard: 'Go gently today. A warm-up and Guide me can help.' };
+  function checkin() {
+    if (!feeling) return `<div class="checkin" role="group" aria-label="How is today going?"><span>Today is:</span>${['Good', 'Okay', 'Hard'].map(w => button('feel', w, w.toLowerCase())).join('')}</div>`;
+    return `<div class="checkin said"><p role="status">${FEELINGS[feeling]}</p>${feeling === 'hard' && state.mode !== 'guide' ? button('easier', 'Use Guide me') : ''}</div>`;
+  }
+  ACTIONS.feel = b => { feeling = b.textContent.toLowerCase(); drawHome(); $('h1').focus(); aloud(FEELINGS[feeling]); };
+  ACTIONS.easier = () => { state.mode = 'guide'; save(); drawHome(); $('[data-mode="guide"]').focus(); };
+
+  function begin(level, seed, at, again = null) {
+    own = null; warm = null; state.place = { level, seed, at, again }; save();
+    deck = Model.cards(level, seed); if (again !== null) deck.push(Model.similar(level, seed, again));
+    screen = 'card'; startCard(); Back.need(2);
+  }
+  ACTIONS.warmup = () => { own = null; warm = { deck: Model.warmup(Model.newSeed()), at: 0 }; screen = 'card'; startCard(); Back.need(2); };
+  function startCard() { col = 0; typed = ''; misses = 0; shown = 0; counted = 0; told = borrowed(current()); drawCard(); aloud(`${question(current())} ${told}`); $('h1').focus(); }
+
+  // What to say when the column being worked has to borrow.
+  const borrowed = card => {
+    const step = card.kind === 'sub' && card.steps[col];
+    return step && step.borrow ? `${step.parts[0] - 10} take away ${step.parts[1]} is not enough. Borrow a ten: now it’s ${step.parts[0]}.` : '';
+  };
+
+  /* Coin pictures, shown at their true sizes next to each other. */
+  const LOOKS = {
+    penny: { size: 79, says: 'A small copper coin with a smooth edge', hint: 'It’s the only copper-colored coin.' },
+    nickel: { size: 87, says: 'A medium silver coin with a smooth edge', hint: 'It’s silver and thick, with a smooth edge.' },
+    dime: { size: 74, says: 'The smallest coin, silver with a ridged edge', hint: 'It’s the smallest coin, with a ridged edge.' },
+    quarter: { size: 100, says: 'The largest coin, silver with a ridged edge', hint: 'It’s the biggest coin, with a ridged edge.' }
+  };
+  const coinName = id => Model.COINS.find(c => c.id === id).name.toLowerCase();
+  const worth = id => { const n = Model.COINS.find(c => c.id === id).cents; return `${n} ${n === 1 ? 'cent' : 'cents'}`; };
+  function coin(id, side, small = false) {
+    const size = Math.round(LOOKS[id].size * (small ? 0.6 : 1));
+    return `<img class="coin" src="coin-${id}-${side}.png" width="${size}" height="${size}" alt="">`;
+  }
+  const chart = side => `<ul class="coinchart">${Model.COINS.map(c => `<li>${coin(c.id, side, true)}<b>${c.name}</b><span>${worth(c.id)}</span></li>`).join('')}</ul>`;
+  const PLACEHOLDER = '<p class="soft small stand-in">Placeholder drawings. Coin photos are coming.</p>';
+  function coinCard(card, helping) {
+    if (card.ask === 'find') return `<div class="choices coins">${card.order.map(id => `<button type="button" data-do="pick" data-coin="${id}" aria-label="${LOOKS[id].says}">${coin(id, card.side)}</button>`).join('')}</div>${helping ? chart(card.side) : ''}${PLACEHOLDER}`;
+    return `<p class="shown" role="img" aria-label="${LOOKS[card.coin].says}">${coin(card.coin, card.side)}</p>${helping ? chart(card.side) : ''}${card.ask === 'name' ? `<div class="choices">${card.order.map(id => `<button class="btn" type="button" data-do="pick" data-coin="${id}">${Model.COINS.find(c => c.id === id).name}</button>`).join('')}</div>` : ''}${PLACEHOLDER}`;
+  }
+
+  // The words for a card.
+  function question(card) {
+    if (card.kind === 'coin') return card.ask === 'find' ? `Tap the ${coinName(card.coin)}.` : card.ask === 'name' ? 'What is this coin called?' : 'How many cents is this coin worth?';
+    if (card.kind === 'sub') {
+      const step = card.steps[col], [from, less] = step.parts;
+      return `${card.a} take away ${card.b}. ${step.col === 'all' ? 'How many are left?' : `Take away the ${step.col}: ${from} take away ${less}.`}`;
+    }
+    if (card.kind === 'add') {
+      const step = card.steps[col], add = step.parts.join(' plus ');
+      if (step.parts.length === 1) return `${card.a} plus ${card.b}. There is only ${step.parts[0]} in the ${step.col}. Type ${step.parts[0]}.`;
+      return `${card.a} plus ${card.b}. ${step.col === 'all' ? 'How many altogether?' : `Add the ${step.col}: ${add}.`}`;
+    }
+    if (card.kind === 'things') return 'Tap each block to count it. Then type how many.';
+    const way = card.step > 0 ? `Count forward by ${card.step}` : 'Count backward by 1';
+    return `${way}. What number is missing?`;
+  }
+  const hintFor = card => card.kind === 'coin' ? LOOKS[card.coin].hint : card.kind === 'things' ? 'Tap the blocks one at a time. The last number you hear is how many.' : `Each number is ${Math.abs(card.step)} ${card.step > 0 ? 'more' : 'less'} than the one before it.`;
+
+  /* What is being typed shows in the sum as it goes, dashed until it's checked. The first digit appears in the answer.
+     When a second one is typed in a column that carries on, the first slides up to the next column. */
+  let slide = false; // true only just after a digit was typed, so the slide plays once
+  function entry(card, place) {
+    const low = 10 ** col, high = low * 10, two = typed.length === 2;
+    if (typed.length < 1 || typed.length > 2) return '';
+    if (place === low) return `<span class="typing">${typed.at(-1)}</span>`;
+    const carries = card.kind === 'add' && col < card.steps.length - 1;
+    return place === high && two && !carries ? `<span class="typing">${typed[0]}</span>` : '';
+  }
+  const peek = (card, place) => (card.kind === 'add' && col < card.steps.length - 1 && typed.length === 2 && place === 10 ** (col + 1) ? `<span class="peek ${slide ? 'slide' : ''}">${typed[0]}</span>` : '');
+
+  // The sum written the way it is on paper, with the column being worked marked.
+  function paper(card) {
+    const step = card.steps[col], wide = String(card.answer).length, places = Array.from({ length: wide }, (_, i) => 10 ** (wide - 1 - i));
+    const digit = (n, place) => (n >= place || place === 1 ? Math.floor(n / place) % 10 : '');
+    const now = place => step.col === 'all' || place === 10 ** col;
+    const carried = place => col > 0 && place === 10 ** col && card.steps[col - 1].total >= 10;
+    const cells = (kind, fill) => places.map(place => fill(place, kind)).join('');
+    if (card.kind === 'sub') return takeaway(card, places, digit, now, cells);
+    const number = n => cells('', place => `<span class="${now(place) && digit(n, place) !== '' ? 'now' : ''}">${digit(n, place)}</span>`);
+    return `<div class="sum w${wide}" role="img" aria-label="${card.a} plus ${card.b}">
+      <b></b>${cells('', place => (carried(place) ? '<span class="carry">1</span>' : peek(card, place) || '<span></span>'))}
+      <b></b>${number(card.a)}<b>+</b>${number(card.b)}<hr>
+      <b></b>${cells('', place => (place < 10 ** col ? `<span class="total">${digit(card.answer, place)}</span>` : entry(card, place) || '<span></span>'))}</div>`;
+  }
+
+  // A take-away on paper. A digit that lends a ten is crossed out, with what is left written above it.
+  function takeaway(card, places, digit, now, cells) {
+    const step = card.steps[col], at = place => Math.round(Math.log10(place));
+    const lent = place => at(place) > 0 && at(place) <= col + 1 && card.steps[at(place) - 1]?.borrow;
+    const borrows = place => at(place) <= col && card.steps[at(place)]?.borrow;
+    const above = place => (lent(place) ? `<span class="lent ${now(place) ? 'now' : ''}">${Math.floor(card.a / place) % 10 - 1}</span>` : '<span></span>');
+    const top = place => {
+      const own = digit(card.a, place);
+      if (own === '') return '<span></span>';
+      if (lent(place)) return `<span class="struck">${own}</span>`;
+      return `<span class="${now(place) ? 'now' : ''}">${borrows(place) ? card.steps[at(place)].parts[0] : step.col === 'all' ? card.a : own}</span>`;
+    };
+    const bottom = place => { const own = digit(card.b, place); return `<span class="${own !== '' && now(place) ? 'now' : ''}">${own}</span>`; };
+    return `<div class="sum w${places.length}" role="img" aria-label="${card.a} take away ${card.b}">
+      <b></b>${cells('', above)}<b></b>${cells('', top)}<b>−</b>${cells('', bottom)}<hr>
+      <b></b>${cells('', place => (place < 10 ** col ? `<span class="total">${digit(card.answer, place)}</span>` : entry(card, place) || '<span></span>'))}</div>`;
+  }
+
+  // Blocks for the column being worked, one group for each number. Tens are drawn as rods. Show me lights them one by one.
+  function groups(step, kind) {
+    if (kind === 'sub') {
+      const [from, less] = step.parts, gone = Math.max(0, shown - 1);
+      return `<div class="groups ${step.col === 'tens' ? 'rods' : ''}" aria-hidden="true"><span class="group">${Array.from({ length: from }, (_, i) => `<i class="${i >= from - gone ? 'gone' : i >= from - less ? 'going' : ''}"></i>`).join('')}</span></div>`;
+    }
+    const lit = shown > 0 ? step.parts[0] + shown - 1 : 0;
+    let i = 0;
+    return `<div class="groups ${step.col === 'tens' ? 'rods' : ''}" aria-hidden="true">${step.parts.map(n => `<span class="group">${Array.from({ length: n }, () => `<i class="${i++ < lit ? 'lit' : ''}"></i>`).join('')}</span>`).join('')}</div>`;
+  }
+  // Counting on: start at the first number, then one hop for each tap of Show me.
+  function hops(step) {
+    const from = step.parts[0], way = step.total < from ? -1 : 1;
+    return `<ol class="numline" aria-label="Number line">${Array.from({ length: Math.abs(step.total - from) + 1 }, (_, i) => `<li class="${i < shown ? 'lit' : ''}">${from + way * i === step.total && i >= shown ? '?' : from + way * i}</li>`).join('')}</ol>`;
+  }
+
+  // A number line from the first shown number up to the answer, one hop for each tap of Show me.
+  function line(card) {
+    const all = card.row.map(n => n ?? card.answer), points = card.step > 0 ? all : [...all].reverse();
+    const lit = shown > 0 ? all.slice(0, shown) : [];
+    return `<ol class="numline" aria-label="Number line">${points.map(n => `<li class="${lit.includes(n) ? 'lit' : ''}">${n === card.answer && !lit.includes(n) ? '?' : n}</li>`).join('')}</ol>`;
+  }
+
+  // Where you are in a sum that takes more than one column.
+  function stepList(card) {
+    if (!card.steps || card.steps.length < 2) return '';
+    return `<ol class="steps" aria-label="Steps">${card.steps.map((s, i) => `<li ${i === col ? 'aria-current="step"' : ''}><b>${i < col ? '✓ ' : ''}${s.col[0].toUpperCase()}${s.col.slice(1)}</b>${i === col ? '<span>You are here</span>' : ''}</li>`).join('')}</ol>`;
+  }
+
+  function drawCard() {
+    const card = current(), guide = state.mode === 'guide';
+    const helping = guide || shown > 0 || misses >= 2, reveal = misses >= 3;
+    const step = card.steps ? card.steps[col] : null, answer = step ? step.total : card.answer;
+    const tapping = card.kind === 'coin' && card.ask !== 'value'; // answered by tapping, not typing
+    const picture = card.kind === 'coin'
+      ? coinCard(card, helping)
+      : step
+      ? `${stepList(card)}${paper(card)}${groups(step, card.kind)}${helping ? hops(step) : ''}`
+      : card.kind === 'things'
+      ? `<div class="blocks">${Array.from({ length: card.answer }, (_, i) => `<button type="button" data-do="count" data-i="${i}" class="${i < counted ? 'lit' : ''}" aria-label="Block">${i < counted ? i + 1 : ''}</button>`).join('')}</div>`
+      : `<p class="row">${card.row.map(n => `<span>${n ?? (typed || '?')}</span>`).join('')}</p>${helping ? line(card) : ''}`;
+    const hint = !step ? hintFor(card) : card.kind === 'sub' ? `Start at ${step.parts[0]} and count back ${step.parts[1]}.` : `Start at ${step.parts[0]} and count on ${step.total - step.parts[0]} more.`;
+    const note = reveal ? (tapping ? `It’s the ${coinName(card.coin)}. Tap it to go on.` : `It’s ${answer}. Type ${answer}, then tap Check.`) : misses === 2 ? (card.kind === 'coin' ? 'Not yet. Look at the four coins.' : card.kind === 'things' ? 'Not yet. Count the blocks together.' : 'Not yet. Tap Show me and follow the number line.') : misses === 1 ? `Not yet. ${hint}` : told || (guide ? hint : '');
+    main.innerHTML = `${header()}<main id="main" class="card">${title(warm ? 'Warm up' : own ? 'Solve It With Me' : Model.LEVELS[state.place.level - 1].name)}
+      ${own ? '' : `<p class="soft">${warm ? `Warm-up ${warm.at + 1} of ${warm.deck.length}` : state.place.at < Model.SET ? `Card ${state.place.at + 1} of ${Model.SET}` : 'One more like an earlier one'}</p>`}<p>${question(card)}</p>${picture}
+      <p class="note" role="status">${note}</p>
+      ${tapping ? '' : `<output class="answer ${step ? 'sr' : ''}" aria-label="Your answer">${typed || '&nbsp;'}</output>
+      <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-do="key" data-n="${n}">${n}</button>`).join('')}<button type="button" data-do="erase1">Erase</button><button type="button" data-do="key" data-n="0">0</button><button type="button" class="go" data-do="checkit">Check</button></div>`}
+      <div class="pair">${card.kind === 'things' ? button('countone', 'Count with me') : button('showme', 'Show me')}${button('home', 'Stop for now')}</div></main>`;
+  }
+
+  /* ---------- Solve It With Me: the person's own problem ---------- */
+  function drawSolve() {
+    screen = 'solve'; own = null;
+    const box = (id, words) => `<button class="btn box ${entry2.box === id ? 'main' : ''}" type="button" data-do="box" data-box="${id}" aria-pressed="${entry2.box === id}"><span>${words}</span><b>${entry2[id] || '&nbsp;'}</b></button>`;
+    const op = (id, words) => `<button class="btn ${entry2.op === id ? 'main' : ''}" type="button" data-do="op" data-op="${id}" aria-pressed="${entry2.op === id}">${words}</button>`;
+    main.innerHTML = `${header()}<main id="main" class="card">${title('Solve It With Me')}
+      <p>Type your own problem. We’ll work it together.</p>
+      ${box('a', 'First number')}<div class="pair" role="group" aria-label="What to do">${op('add', 'Add')}${op('sub', 'Take away')}</div>${box('b', 'Second number')}
+      <p class="note" role="status">${entry2.note}</p>
+      <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-do="num" data-n="${n}">${n}</button>`).join('')}<button type="button" data-do="wipe">Erase</button><button type="button" data-do="num" data-n="0">0</button><button type="button" class="go" data-do="gosolve">Start</button></div>
+      ${button('home', 'Stop for now', 'wide')}</main>`;
+  }
+  const solveAgain = focus => { drawSolve(); $(focus)?.focus(); };
+  ACTIONS.solve = () => { entry2 = { a: '', b: '', op: 'add', box: 'a', note: '' }; drawSolve(); Back.need(2); $('h1').focus(); aloud('Type your own problem. We’ll work it together.'); };
+  ACTIONS.box = b => { entry2.box = b.dataset.box; solveAgain(`[data-box="${entry2.box}"]`); };
+  ACTIONS.op = b => { entry2.op = b.dataset.op; entry2.note = ''; solveAgain(`[data-op="${entry2.op}"]`); };
+  ACTIONS.num = b => { const now = (entry2[entry2.box] + b.dataset.n).replace(/^0(?=\d)/, ''); if (now.length <= 2) entry2[entry2.box] = now; entry2.note = ''; solveAgain(`[data-do="num"][data-n="${b.dataset.n}"]`); };
+  ACTIONS.wipe = () => { entry2[entry2.box] = entry2[entry2.box].slice(0, -1); solveAgain('[data-do="wipe"]'); };
+  ACTIONS.gosolve = () => {
+    const card = entry2.a && entry2.b ? Model.problem(Number(entry2.a), entry2.op, Number(entry2.b)) : null;
+    if (!card) { entry2.note = entry2.a && entry2.b ? 'To take away, type the bigger number first.' : 'Type both numbers first.'; solveAgain('[data-do="gosolve"]'); aloud(entry2.note); return; }
+    own = card; screen = 'card'; startCard();
+  };
+  function drawSolved() {
+    screen = 'solved';
+    const words = own.kind === 'sub' ? `${own.a} take away ${own.b} leaves ${own.answer}.` : `${own.a} plus ${own.b} makes ${own.answer}.`;
+    main.innerHTML = `${header()}<main id="main" class="trouble">${title('You solved it')}
+      <p>${words}</p>${button('solve', 'Another problem', 'main')}${button('home', 'Done')}</main>`;
+    aloud(`You solved it. ${words}`); $('h1').focus();
+  }
+
+  function drawRest() {
+    screen = 'rest';
+    const tips = [...state.reminders, ...BREAKS], tip = tips[(setsNow - 1) % tips.length], enough = setsNow >= 2;
+    main.innerHTML = `${header()}<main id="main" class="trouble">${title('Set finished')}
+      <p>You finished ${deck.length} cards. ${esc(tip)}</p>${enough ? '<p>You’ve done two sets or more. This is a good place to stop.</p>' : ''}
+      ${button('again', enough ? 'Keep going' : 'Done, next set', 'main')}${button('again', 'Skip the break')}${button('home', 'Stop for today')}</main>`;
+    aloud(`Set finished. ${tip}`); $('h1').focus();
+  }
+
+  const redraw = keep => { drawCard(); if (keep) $(keep)?.focus(); };
+  ACTIONS.mode = b => { state.mode = b.dataset.mode; save(); drawHome(); $(`[data-mode="${state.mode}"]`).focus(); };
+  ACTIONS.topic = b => { topic = b.dataset.topic; drawHome(); $(`[data-topic="${topic}"]`).focus(); };
+  ACTIONS.level = b => begin(Number(b.dataset.level), Model.newSeed(), 0);
+  ACTIONS.resume = () => begin(state.place.level, state.place.seed, state.place.at, state.place.again);
+  ACTIONS.again = () => begin(lastLevel, Model.newSeed(), 0);
+  ACTIONS.home = () => { Kit.hush(); drawHome(); Back.need(1); $('h1').focus(); };
+  ACTIONS.key = b => { typed = (typed + b.dataset.n).replace(/^0(?=\d)/, '').slice(0, 3); slide = true; redraw(`[data-do="key"][data-n="${b.dataset.n}"]`); slide = false; };
+  ACTIONS.erase1 = () => { typed = typed.slice(0, -1); redraw('[data-do="erase1"]'); };
+  ACTIONS.count = b => { if (Number(b.dataset.i) < counted) return; counted++; redraw(`[data-i="${b.dataset.i}"]`); aloud(String(counted)); };
+  ACTIONS.countone = () => { const card = current(); counted = counted >= card.answer ? 1 : counted + 1; redraw('[data-do="countone"]'); aloud(String(counted)); };
+  ACTIONS.showme = () => {
+    const card = current();
+    if (card.kind === 'coin') { shown = 1; redraw('[data-do="showme"]'); aloud(Model.COINS.map(c => `${c.name}, ${worth(c.id)}`).join('. ')); return; }
+    if (card.steps) {
+      const step = card.steps[col], from = step.parts[0], way = step.total < from ? -1 : 1;
+      shown = shown > Math.abs(step.total - from) ? 1 : shown + 1; redraw('[data-do="showme"]'); aloud(String(from + way * (shown - 1))); return;
+    }
+    const all = card.row.map(n => n ?? card.answer), last = card.row.indexOf(null) + 1;
+    shown = shown >= last ? 1 : shown + 1; redraw('[data-do="showme"]'); aloud(String(all[shown - 1]));
+  };
+  let lastLevel = 1;
+  ACTIONS.checkit = () => {
+    const card = current();
+    if (!typed) { say('Type a number first.'); return; }
+    const step = card.steps ? card.steps[col] : null;
+    if (Number(typed) !== (step ? step.total : card.answer)) { miss('[data-do="checkit"]'); return; }
+    if (step && col < card.steps.length - 1) {
+      const carry = card.kind === 'add' ? Math.floor(step.total / 10) : 0;
+      told = carry ? `${step.total}. Write ${step.total % 10}, and carry ${carry} to the ${card.steps[col + 1].col}.` : `${step.total}. Write ${step.total}.`;
+      col++; typed = ''; misses = 0; shown = 0;
+      const next = borrowed(card); told = `${told} ${next}`.trim(); redraw('[data-do="checkit"]'); aloud(`${told} ${question(card)}`); return;
+    }
+    finish(card);
+  };
+  const miss = keep => { misses++; typed = ''; redraw(keep); aloud($('.note').textContent); };
+  ACTIONS.pick = b => { const card = current(); if (b.dataset.coin !== card.coin) miss(`[data-coin="${b.dataset.coin}"]`); else finish(card); };
+  // The card is answered: count it, then go to the next one or to the break.
+  function finish(card) {
+    if (own) { drawSolved(); return; }
+    if (warm) {
+      if (++warm.at < warm.deck.length) { toast('Yes, that’s it.'); startCard(); return; }
+      ACTIONS.home(); toast('Warmed up. Pick a practice when you’re ready.'); return;
+    }
+    const { level, seed, at } = state.place; lastLevel = level; state.done[level]++;
+    // Two misses or more earns one similar card after the set. Only one, so a set stays short.
+    let { again } = state.place;
+    if (again === null && at < Model.SET && misses >= 2) { again = at; deck.push(Model.similar(level, seed, at)); }
+    if (at + 1 < deck.length) { state.place = { level, seed, at: at + 1, again }; if (save()) toast(card.kind === 'coin' ? `Yes, that’s a ${coinName(card.coin)}. It’s worth ${worth(card.coin)}.` : !card.steps ? 'Yes, that’s it.' : card.kind === 'sub' ? `Yes, ${card.a} take away ${card.b} leaves ${card.answer}.` : `Yes, ${card.a} plus ${card.b} makes ${card.answer}.`); startCard(); }
+    else { state.place = null; save(); setsNow++; drawRest(); }
   }
 
   /* ---------- When saved information can't be used ---------- */
   // The original is still on the device, and saving is off, so nothing here can harm it.
   function drawTrouble() {
     const newer = loaded.status === 'newer', blocked = loaded.status === 'unavailable';
-    const [title, text] = newer ? ['This app needs an update', 'Your list was saved by a newer version. It’s safe, and this version won’t change it.']
+    const [title, text] = newer ? ['This app needs an update', 'Your progress was saved by a newer version. It’s safe, and this version won’t change it.']
       : blocked ? ['This browser won’t let the app save', 'Private browsing or a browser setting is blocking it. Turn that off, then open the app again.']
-        : ['Your list needs attention', 'The app couldn’t read what’s saved here. It hasn’t been changed or deleted.'];
+        : ['Your progress needs attention', 'The app couldn’t read what’s saved here. It hasn’t been changed or deleted.'];
     main.innerHTML = `${header()}<main id="main" class="trouble" data-safe><h1 tabindex="-1">${title}</h1><p>${text}</p>
       ${newer ? '<button class="btn main" type="button" data-do="check">Check for an update</button>' : ''}
       ${blocked ? '' : '<button class="btn" type="button" data-do="saveraw">Save a copy of what’s here</button>'}
-      ${newer || blocked ? '' : `<button class="btn main" type="button" data-do="backups">Bring back a backup</button><button class="btn" type="button" data-do="setaside">Start a new list</button>`}</main>`;
+      ${newer || blocked ? '' : `<button class="btn main" type="button" data-do="backups">Bring back a backup</button><button class="btn" type="button" data-do="setaside">Start fresh</button>`}</main>`;
   }
   ACTIONS.saveraw = () => { Kit.saveFile(data.raw() ?? '', fileName('saved-as-is'), 'text/plain'); toast('Saved. Keep that file in case it’s needed.'); };
-  ACTIONS.setaside = () => ask('Start a new list?', 'What’s saved now is kept on this device as an earlier copy.', 'Start a new list', () => put(Model.fresh(), 'set-aside', 'You have a new list.'));
+  ACTIONS.setaside = () => ask('Start fresh?', 'What’s saved now is kept on this device as an earlier copy.', 'Start fresh', () => put(Model.fresh(), 'set-aside', 'You’re starting fresh.'));
 
   /* ---------- Backup ---------- */
   const fileName = word => { const d = new Date(); return `${APP.id}-${word}-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`; };
 
   function put(next, why, done) {
-    try { state = data.replace(next, why); loaded = { status: 'ok', state }; close(); draw(); $('h1').focus(); toast(done); } catch (error) { close(); Working.fail(error.message); }
+    try { state = data.replace(next, why); loaded = { status: 'ok', state }; screen = 'home'; close(); draw(); $('h1').focus(); toast(done); } catch (error) { close(); Working.fail(error.message); }
   }
 
   ACTIONS.backups = () => {
-    const kept = data.copies(), WHY = { upgrade: 'before an update', restore: 'before a backup was brought back', 'set-aside': 'when a new list was started' };
-    open('Backup', `<p>Your list is only on this device. Save a backup file now and then, and before you change phones.</p>
+    const kept = data.copies(), WHY = { upgrade: 'before an update', restore: 'before a backup was brought back', 'set-aside': 'when you started fresh' };
+    open('Backup', `<p>Your progress is only on this device. Save a backup file now and then, and before you change phones.</p>
       ${state ? '<button class="btn main" type="button" data-do="backup">Save a backup file</button>' : ''}
       <label class="btn filel">Bring back a backup file<input id="pick" type="file" accept=".json,application/json"></label>
       ${kept.length ? `<h3>Earlier copies on this device</h3><ul class="copies" data-private>${kept.map(c => `<li><span>${esc(when(c.at))}, ${WHY[c.why] || 'saved copy'}</span><button class="btn" type="button" data-do="bringback" data-key="${esc(c.key)}">Bring back<span class="sr"> the copy from ${esc(when(c.at))}</span></button></li>`).join('')}</ul>` : ''}
@@ -96,7 +335,7 @@
       try {
         if (file.size > 40 * 1024 * 1024) throw new Data.DataError('large', 'That file is too large to be a backup from this app.');
         const found = data.readBackup(await file.text()), made = Date.parse(found.made);
-        ask('Bring back this backup?', `It has ${things(found.state.items.length)}${made ? `, saved ${when(made)}` : ''}. ${state ? `It replaces the ${things(state.items.length)} here now. ` : ''}A copy of what’s here now is kept first.`, 'Bring it back', () => put(found.state, 'restore', 'Your backup is back.'));
+        ask('Bring back this backup?', `It has ${cardsWord(solved(found.state))} done${made ? `, saved ${when(made)}` : ''}. ${state ? 'It replaces your progress here now. ' : ''}A copy of what’s here now is kept first.`, 'Bring it back', () => put(found.state, 'restore', 'Your backup is back.'));
       } catch (error) { event.target.value = ''; Working.fail(error instanceof Data.DataError ? error.message : 'That file couldn’t be opened.'); }
     });
   };
@@ -104,34 +343,64 @@
   ACTIONS.bringback = button => {
     try {
       const found = data.readCopy(button.dataset.key);
-      ask('Bring back this copy?', `It has ${things(found.items.length)}. A copy of what’s here now is kept first.`, 'Bring it back', () => put(found, 'restore', 'Your earlier copy is back.'));
+      ask('Bring back this copy?', `It has ${cardsWord(solved(found))} done. A copy of what’s here now is kept first.`, 'Bring it back', () => put(found, 'restore', 'Your earlier copy is back.'));
     } catch (error) { Working.fail(error.message); }
   };
-  ACTIONS.erase = () => ask('Erase everything?', 'Your list and its earlier copies on this device will be gone. This can’t be undone unless you saved a backup file.', 'Erase everything', () => { state = data.eraseEverything(); loaded = { status: 'new', state }; draw(); toast('Everything was erased.'); }, { danger: true });
+  ACTIONS.erase = () => ask('Erase everything?', 'Your progress and its earlier copies on this device will be gone. This can’t be undone unless you saved a backup file.', 'Erase everything', () => { state = data.eraseEverything(); loaded = { status: 'new', state }; screen = 'home'; draw(); toast('Everything was erased.'); }, { danger: true });
+
+  /* ---------- The person's own break reminders ---------- */
+  function reminders(note = '') {
+    const list = state.reminders;
+    open('Break reminders', `<p>Add your own. They take turns with ours after each set.</p>
+      <ul class="reminders">${list.map((r, i) => `<li><span data-private>${esc(r)}</span><button class="btn" type="button" data-do="unremind" data-i="${i}">Remove<span class="sr"> reminder ${i + 1}</span></button></li>`).join('')}</ul>
+      ${list.length < Model.MOST ? `<label class="field">New reminder<input id="remind" maxlength="${Model.LONG}" autocomplete="off"></label><button class="btn main" type="button" data-do="remind">Add reminder</button>` : `<p>That’s ${Model.MOST}. Remove one to add another.</p>`}
+      <p role="status">${note}</p>`);
+    allSafe(); // reminders are the person's own words, so each one is marked private above
+  }
+  ACTIONS.reminders = () => reminders();
+  ACTIONS.remind = () => {
+    const words = $('#remind').value.trim().slice(0, Model.LONG);
+    if (!words) { reminders('Type a reminder first.'); return; }
+    const before = state.reminders; state.reminders = [...before, words];
+    if (save()) { reminders('Added.'); $('#remind')?.focus(); return; }
+    state.reminders = before; // not saved, so don't show it as added; the words stay in the box to try again
+  };
+  ACTIONS.unremind = b => {
+    const before = state.reminders; state.reminders = before.filter((_, i) => i !== Number(b.dataset.i));
+    if (save()) reminders('Removed.'); else state.reminders = before;
+  };
 
   /* ---------- Menu ---------- */
-  ACTIONS.menu = () => { open('Menu', `<div class="menu">${self.Beta?.menu() ?? ''}${APP.looks ? row('look', 'Colors and text size', 'look') : ''}${row('save', 'Backup', 'backups')}${row('talk', 'Feedback', 'feedback')}${voting ? Vote.mark(row('talk', 'Vote on ideas', 'vote')) : ''}${APP.share ? row('share', 'Share', 'share') : ''}${row('phone', 'Put it on your phone', 'install')}${row('news', 'What’s new', 'news')}${APP.more ? row('apps', 'More of our apps', 'apps') : ''}${row('lock', 'Privacy', 'privacy')}${row('info', 'About this app', 'credits')}</div>`); allSafe(); };
+  ACTIONS.menu = () => { open('Menu', `<div class="menu">${self.Beta?.menu() ?? ''}${APP.looks ? row('look', 'Colors and text size', 'look') : ''}${state ? row('aloud', `Read cards by itself: ${state.voice ? 'On' : 'Off'}`, 'voice') : ''}${state ? row('news', 'Break reminders', 'reminders') : ''}${row('save', 'Backup', 'backups')}${row('talk', 'Feedback', 'feedback')}${voting ? Vote.mark(row('talk', 'Vote on ideas', 'vote')) : ''}${APP.share ? row('share', 'Share', 'share') : ''}${row('phone', 'Put it on your phone', 'install')}${row('news', 'What’s new', 'news')}${APP.more ? row('apps', 'More of our apps', 'apps') : ''}${row('lock', 'Privacy', 'privacy')}${row('info', 'About this app', 'credits')}</div>`); allSafe(); };
 
-  ACTIONS.privacy = () => { open('Privacy', `<p>Your list, settings and earlier copies stay on this device. There is no account, no advertising and no tracking.</p><p>${APP.inbox ? 'If you send feedback, it includes your stars, your comment, the app’s version and, if you leave the box checked, the screen you were on. A picture of the screen goes only if you tick its box, with your words covered. Feedback never includes your list, a name or an email.' + (APP.lastingNumber === false ? '' : ' A random number shows which messages came from the same device.') + (voting ? ` ${Vote.privacy}` : '') : 'Nothing you enter is sent anywhere.'}</p><p>Like any website, the company that hosts the app’s files can see that a device asked for them.</p><p>Clearing the browser’s data erases your list, so save a backup file now and then.</p>`); allSafe(); };
+  ACTIONS.voice = () => { state.voice = !state.voice; const kept = save(); if (!state.voice) Kit.hush(); close(); if (kept) toast(state.voice ? 'Cards are read by themselves.' : 'Cards are no longer read by themselves.'); };
+
+  ACTIONS.privacy = () => { open('Privacy', `<p>Your progress, settings, break reminders and earlier copies stay on this device. There is no account, no advertising and no tracking.</p><p>${APP.inbox ? 'If you send feedback, it includes your stars, your comment, the app’s version and, if you leave the box checked, the screen you were on. A picture of the screen goes only if you tick its box, with your words covered. Feedback never includes your answers, a name or an email.' + (APP.lastingNumber === false ? '' : ' A random number shows which messages came from the same device.') + (voting ? ` ${Vote.privacy}` : '') : 'Nothing you enter is sent anywhere.'}</p><p>Like any website, the company that hosts the app’s files can see that a device asked for them.</p><p>Clearing the browser’s data erases your progress, so save a backup file now and then.</p>`); allSafe(); };
 
   /* ---------- Help and the first-use walkthrough ---------- */
   const HELP = [
-    ['Add and check off', ['Type in <b>Add to the list</b> and tap <b>Add</b>. Tap an item to check it off, and tap it again to undo that.', 'The bin deletes an item. It asks first.']],
-    ['Keep your list safe', ['Your list is only on this device. Tap <b>Menu</b>, then <b>Backup</b>, to save a backup file.', 'The app keeps up to three earlier copies by itself: before an update changes how the list is saved, and before a backup is brought back.']],
+    ['Counting practice', ['Choose <b>Counting</b>. Then choose <b>Guide me</b> to see help first, or <b>Let me try</b> to work on your own. Then pick a kind of counting.', 'Type with the big number buttons and tap <b>Check</b>. <b>Show me</b> and <b>Count with me</b> go one step for each tap.']],
+    ['Adding', ['Choose <b>Adding</b> on the first screen. Bigger numbers are added one column at a time, starting on the right.', 'When a column makes ten or more, the app carries the 1 for you to see.']],
+    ['Subtracting', ['Choose <b>Subtracting</b> on the first screen. What’s left is called the difference.', 'When the top number is too small, the app borrows a ten and shows where it came from.']],
+    ['Coins', ['Choose <b>Coins</b> on the first screen. <b>Show me</b> puts all four coins side by side with their names and worth.', 'For now the coins are placeholder drawings, sized to match each other. Practice with real coins too.']],
+    ['Solve It With Me', ['Type any two numbers up to 99, choose <b>Add</b> or <b>Take away</b>, then tap <b>Start</b>. The app coaches you; it doesn’t just give the answer.', 'Your own problems are not saved.']],
+    ['Warm up and check-in', ['On the first screen you can say how today is going. It only changes what’s suggested, and isn’t saved.', '<b>Warm up</b> is three easy counting cards that don’t count toward your progress.']],
+    ['Breaks and stopping', ['A set is five cards. A short break idea follows each set.', 'Add your own reminders in <b>Menu</b>, then <b>Break reminders</b>.', 'If a card takes a few tries, one similar card comes at the end of the set.', 'Tap <b>Stop for now</b> at any time. <b>Keep going</b> on the first screen brings you back to your card.']],
+    ['Keep your progress safe', ['Your progress is only on this device. Tap <b>Menu</b>, then <b>Backup</b>, to save a backup file.']],
     ['Use it without a signal', ['After you’ve opened the app once with a signal, it works without one.']],
     ['Updates', ['A message shows when an update is ready. Nothing changes while the app is open unless you tap <b>Update now</b>.', 'If you choose <b>Later</b>, the update may finish after you close the app. The app then says which version you have.']],
-    ['The Back button', ['Your phone’s Back button closes what’s open. If you typed something there, it asks first. On the main screen, press it twice to leave.']],
+    ['The Back button', ['Your phone’s Back button closes what’s open, or goes back to the first screen. There, press it twice to leave.']],
     ...(APP.inbox ? [['Feedback', ['Tap the speech bubble on any screen. It opens on top, so you don’t lose your place.']]] : []),
     ...(voting ? [Vote.topic('Open <b>Menu</b>, then <b>Vote on ideas</b>.')] : []),
-    ['Colors, text size and read aloud', ['Tap <b>Menu</b>, then <b>Colors and text size</b>. For light and dark, <b>System</b> follows your phone.', 'The letter A with sound waves reads the screen to you. It only shows if your device has its own voice.']],
+    ['Colors, text size and read aloud', ['Tap <b>Menu</b>, then <b>Colors and text size</b>. For light and dark, <b>System</b> follows your phone.', 'The letter A with sound waves reads the screen to you. Cards are also read by themselves. You can turn that off in <b>Menu</b>. Reading needs a voice on your device.']],
     ...(self.Beta?.on() ? [['Testing', ['This app is still being tested. Tap <b>Menu</b>, then <b>Tester checklist</b>, to see what to try.']]] : [])
   ];
   ACTIONS.help = () => { Kit.help(HELP, row('walk', 'Show me around', 'walk')); allSafe(); };
 
   const STEPS = [
-    ['Welcome', 'This is a simple list. It takes about a minute to look around.'],
-    ['Add and check off', 'Type something at the top and tap Add. Tap an item when it’s done.'],
-    ['It stays with you', 'Your list is kept on this device and works without a signal. Save a backup file from the menu now and then.'],
+    ['Welcome', 'This is gentle math practice. There are no timers and no scores.'],
+    ['Pick how', 'Guide me shows help first. Let me try lets you work on your own.'],
+    ['Stop any time', 'Your place is kept. A short break idea follows every five cards.'],
     ['Need a hand?', 'The question mark opens Help. The three dots open the menu.']
   ];
   function walk(n) {
@@ -144,20 +413,19 @@
 
   /* ---------- Start ---------- */
   // Words about the app, never the person, that can go with feedback.
-  APP.context = () => (state ? 'Screen: My list' : 'Screen: My list needs attention');
+  APP.context = () => (!state ? 'Screen: Progress needs attention' : screen === 'solve' || screen === 'solved' || own ? 'Screen: Solve It With Me' : warm ? 'Screen: Warm-up' : screen === 'card' ? `Screen: Card. Kind: ${Model.LEVELS[state.place.level - 1].name}` : screen === 'rest' ? 'Screen: Break' : 'Screen: Home');
 
-  // Another window changed the list. Show the newest one, so an old copy is never saved over it.
+  // Another window changed the progress. Show the newest, so an old copy is never saved over it.
   addEventListener('storage', event => {
     if (event.key !== data.KEY && event.key !== null) return;
-    loaded = data.load(); state = loaded.state;
-    if (state && $('#items')) drawItems(); else draw(); // keeps anything half typed
+    loaded = data.load(); state = loaded.state; screen = 'home'; draw();
   });
 
   draw();
-  // The phone's Back button. This app has one screen, so back() has nowhere to go. An app with more goes back one, or pauses a game.
-  if (typeof Back === 'object') Back.start({ back: () => false, depth: () => 1 });
+  // The phone's Back button goes from a card or a break to the first screen.
+  if (typeof Back === 'object') Back.start({ back: () => { if (screen === 'home') return false; ACTIONS.home(); return true; }, depth: () => 1 });
   Kit.startUpdates();
-  if (loaded.status === 'upgraded') toast('Your list was updated for this version. A copy from before is in Backup.');
+  if (loaded.status === 'upgraded') toast('Your progress was updated for this version. A copy from before is in Backup.');
   if (state && !store.get('walked')) walk(0);
   // Asks the browser not to clear this app's information when space runs low. It may say no.
   navigator.storage?.persist?.().catch(() => {});
