@@ -4,12 +4,13 @@ const { test, expect, saved } = require('./site.js'), { withInbox } = require('.
 const fs = require('node:fs'), path = require('node:path');
 const SECRETS = ['Zelda Quimby', '987 Marmalade Lane', '$482.17', 'DUCK42', 'zelda@example.com'], PHOTO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 const none = (got, where) => { for (const s of SECRETS) for (const word of s.split(' ')) expect(got.words, `${where}: ${word}`).not.toContain(word); expect(got.photos, `${where}: photos`).toBe(0); expect(got.shot, `${where}: a picture was made`).toMatch(/^data:image\/jpeg/); };
-async function start(page, site) { await watch(page); const got = await withInbox(site); await site.open(page); // This app has no box for typing words, so the private details are put on the screen the way a mistake would: unmarked.
+const covered = site => site.edit('version.js', "  pictures: 'open',\n", '');
+async function start(page, site) { covered(site); await watch(page); const got = await withInbox(site); await site.open(page); // This app has no box for typing words, so the private details are put on the screen the way a mistake would: unmarked.
   await page.evaluate(all => { for (const s of all) { const p = document.createElement('p'); p.textContent = s; document.querySelector('#main').append(p); } }, SECRETS); return got; }
 
 // Every action that opens a screen, with words that should show. A new action has to be added to one of these two lists, or this test fails.
 const SCREENS = { menu: 'Menu', help: 'Help', walk: 'Welcome', privacy: 'Privacy', backups: 'Backup', look: 'Colors and text size', reminders: 'Break reminders', credits: 'About this app', news: 'What’s new', install: 'Put it on your phone', share: 'Share this app', erase: '', setaside: '', tasks: '', vote: '', beta: '', betanew: '' };
-const NOT_SCREENS = ['read', 'block', 'feedback', 'close', 'askyes', 'grown', 'sharelink', 'installnow', 'apps', 'later', 'reload', 'update', 'check', 'taskdone', 'tasklater', 'saveraw', 'backup', 'bringback', 'walkto', 'betagood', 'betabad', 'mode', 'topic', 'pick', 'solve', 'box', 'op', 'num', 'wipe', 'gosolve', 'level', 'resume', 'again', 'home', 'key', 'erase1', 'count', 'countone', 'showme', 'checkit', 'voice', 'feel', 'easier', 'warmup', 'remind', 'unremind'];
+const NOT_SCREENS = ['read', 'block', 'feedback', 'close', 'askyes', 'grown', 'sharelink', 'installnow', 'apps', 'later', 'reload', 'update', 'check', 'taskdone', 'tasklater', 'saveraw', 'backup', 'bringback', 'walkto', 'betagood', 'betabad', 'mode', 'topic', 'pick', 'solve', 'box', 'op', 'num', 'wipe', 'gosolve', 'level', 'resume', 'again', 'home', 'key', 'erase1', 'hear', 'coins', 'next', 'pickremind', 'count', 'countone', 'showme', 'checkit', 'voice', 'feel', 'easier', 'warmup', 'remind', 'unremind'];
 
 test('no screen shows a made-up private detail in the picture', async ({ page, site }) => {
   test.setTimeout(90000); await start(page, site); const list = await picture(page); none(list, 'Home'); expect(list.words).toContain('Counting');
@@ -20,9 +21,9 @@ test('no screen shows a made-up private detail in the picture', async ({ page, s
   await page.waitForTimeout(500); await page.evaluate(() => { Working.off(); for (const d of document.querySelectorAll('dialog[open]')) d.close(); }); await page.evaluate(() => Kit.ask('Delete this?', 'Zelda Quimby', 'Delete', () => {})); await expect(page.locator('#ksheet')).toContainText('Zelda Quimby'); none(await picture(page), 'Delete this?'); // a question that names what is typed
 });
 
-test('a card never shows the answer being typed, or the progress, in the picture', async ({ page, site }) => {
+test('a card shows in the picture, with the numbers typed on it', async ({ page, site }) => {
   await watch(page); await withInbox(site); await site.open(page); await page.locator('[data-do="level"][data-level="2"]').click(); for (const d of ['8', '6', '4']) await page.locator(`[data-do="key"][data-n="${d}"]`).click();
-  const got = await picture(page); expect(got.words).toContain('Count forward'); expect(got.words).not.toContain('864'); expect(got.words).not.toContain('Card 1 of');
+  const got = await picture(page); for (const words of ['Count forward', '864', 'Card 1 of']) expect(got.words).toContain(words);
 });
 
 test('a new sheet is covered until it says it is safe, and private parts stay covered inside it', async ({ page, site }) => {
@@ -33,7 +34,7 @@ test('a new sheet is covered until it says it is safe, and private parts stay co
 });
 
 test('an app that shows nothing private can leave the picture open, and closed sections stay out', async ({ page, site }) => {
-  site.edit('version.js', 'self.APP = {\n', "self.APP = {\n  pictures: 'open', leaveOut: '.quiet',\n"); await start(page, site); await page.evaluate(() => Kit.open('Open', '<p>Shown words</p><p data-private>DUCK42</p><p class="quiet">Left out</p><details><summary>More</summary><p>Tucked away</p></details>')); const got = await picture(page);
+  covered(site); site.edit('version.js', 'self.APP = {\n', "self.APP = {\n  pictures: 'open', leaveOut: '.quiet',\n"); await watch(page); await withInbox(site); await site.open(page); await page.evaluate(all => { for (const t of all) { const p = document.createElement('p'); p.textContent = t; document.querySelector('#main').append(p); } }, SECRETS); await page.evaluate(() => Kit.open('Open', '<p>Shown words</p><p data-private>DUCK42</p><p class="quiet">Left out</p><details><summary>More</summary><p>Tucked away</p></details>')); const got = await picture(page);
   expect(got.words).toContain('Zelda Quimby'); expect(got.words).toContain('Shown words'); for (const s of ['DUCK42', 'Left out', 'Tucked away']) expect(got.words.replace(/^.*?Shown words/, '')).not.toContain(s);
   await page.evaluate(() => Kit.ACTIONS.feedback()); await expect(page.locator('#kfeed .shot')).not.toContainText('covered');
 });
@@ -88,7 +89,12 @@ test('checkboxes and round choices show, and whether they are ticked only in a s
   const ticked = [box, empty, dot, ring]; await board(page, boxes.replaceAll(' checked', ''), false); expect(await see(), 'ticked and not ticked look exactly the same').toEqual(ticked);
 });
 
-test('your own reminders stay covered in the picture', async ({ page, site }) => {
-  await start(page, site); await page.evaluate(() => Kit.ACTIONS.reminders()); await page.getByRole('textbox', { name: 'New reminder' }).fill('Zelda Quimby'); await page.getByRole('button', { name: 'Add reminder' }).click(); await expect(page.locator('#ksheet li')).toContainText('Zelda Quimby');
-  const got = await picture(page); expect(got.words).toContain('Break reminders'); expect(got.words).not.toContain('Zelda');
+test('a reminder typed in an earlier version stays covered, and ready-made ones show', async ({ page, site }) => {
+  await watch(page); await withInbox(site);
+  await site.open(page, { [site.key]: JSON.stringify({ schema: 5, mode: 'guide', voice: false, done: Object.fromEntries(Array.from({ length: 18 }, (_, i) => [i + 1, 0])), place: null, reminders: ['Zelda Quimby'] }) });
+  await page.evaluate(() => Kit.ACTIONS.reminders()); await expect(page.locator('#ksheet li')).toContainText('Zelda Quimby');
+  const got = await picture(page); expect(got.words).toContain('Get a drink of water.'); expect(got.words).not.toContain('Zelda');
+  await page.keyboard.press('Escape'); await page.getByRole('button', { name: /^Count things/ }).click();
+  for (let i = 1; i <= 5; i++) { const n = await page.locator('.blocks button').count(); for (const d of String(n)) await page.locator(`[data-do="key"][data-n="${d}"]`).click(); await page.getByRole('button', { name: 'Check' }).click(); await page.getByRole('button', { name: 'Next' }).click(); }
+  await expect(page.locator('#main')).toContainText('Zelda Quimby'); const rest = await picture(page); expect(rest.words).toContain('Set finished'); expect(rest.words).not.toContain('Zelda');
 });

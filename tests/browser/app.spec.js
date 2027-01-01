@@ -3,7 +3,8 @@
 const { test, expect, saved, menu } = require('./site.js');
 const Model_fresh = { reminders: [], schema: 5, mode: 'guide', voice: false, done: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0, 18: 0 } };
 
-const type = async (page, n) => { for (const d of String(n)) await page.locator(`.keys [data-n="${d}"]`).click(); await page.getByRole('button', { name: 'Check' }).click(); };
+const type = async (page, n) => { for (const d of String(n)) await page.locator(`.keys [data-n="${d}"]`).click(); await page.getByRole('button', { name: 'Check' }).click(); await onward(page); };
+const onward = async page => { const next = page.locator('[data-do="next"]'); if (await next.count()) await next.click(); };
 // Works out the answer the way a person would, from what is on the screen.
 const answer = page => page.evaluate(() => { const p = JSON.parse(localStorage.getItem(`${APP.id}.data`)).place, c = Model.cards(p.level, p.seed)[p.at]; return c.answer; });
 
@@ -89,7 +90,7 @@ test('coins: a wrong name is corrected gently, and the right one moves on', asyn
   const coin = await page.evaluate(() => { const p = JSON.parse(localStorage.getItem(`${APP.id}.data`)).place; return Model.cards(p.level, p.seed)[0].coin; });
   const other = coin === 'dime' ? 'penny' : 'dime';
   await page.locator(`[data-do="pick"][data-coin="${other}"]`).click(); await expect(page.locator('.note')).toContainText('Not yet'); await expect(page.getByText('Card 1 of 5')).toBeVisible();
-  await page.locator(`[data-do="pick"][data-coin="${coin}"]`).click(); await expect(page.getByText('Card 2 of 5')).toBeVisible();
+  await page.locator(`[data-do="pick"][data-coin="${coin}"]`).click(); await onward(page); await expect(page.getByText('Card 2 of 5')).toBeVisible();
 });
 
 test('coins: the question and the pictures don’t give the name away to a screen reader', async ({ page, site }) => {
@@ -144,14 +145,14 @@ test('missing a card twice brings one similar card at the end of the set, even a
   expect((await saved(page, site.key)).done[2]).toBe(6);
 });
 
-test('your own reminder is saved, shown at the break, and can be removed', async ({ page, site }) => {
-  await site.open(page); await menu(page, 'Break reminders');
-  await page.getByRole('textbox', { name: 'New reminder' }).fill('Feed <b>the</b> cat'); await page.getByRole('button', { name: 'Add reminder' }).click();
-  await expect(page.locator('#ksheet')).toContainText('Feed <b>the</b> cat'); await page.reload(); expect((await saved(page, site.key)).reminders).toEqual(['Feed <b>the</b> cat']);
+test('a ready-made reminder is chosen by tapping, shown at the break, and can be removed', async ({ page, site }) => {
+  await site.open(page); await menu(page, 'Break reminders'); await expect(page.locator('#ksheet input')).toHaveCount(0);
+  const water = page.getByRole('button', { name: 'Get a drink of water.' }); await water.click(); await expect(water).toHaveAttribute('aria-pressed', 'true');
+  await page.reload(); expect((await saved(page, site.key)).reminders).toEqual(['Get a drink of water.']);
   await page.getByRole('button', { name: /^Count things/ }).click();
   for (let i = 1; i <= 5; i++) { await expect(page.getByText(`Card ${i} of 5`)).toBeVisible(); await type(page, await answer(page)); }
-  await expect(page.locator('main')).toContainText('Feed <b>the</b> cat');
-  await page.getByRole('button', { name: 'Stop for today' }).click(); await menu(page, 'Break reminders'); await page.getByRole('button', { name: /^Remove/ }).click();
+  await expect(page.locator('main')).toContainText('Get a drink of water.');
+  await page.getByRole('button', { name: 'Stop for today' }).click(); await menu(page, 'Break reminders'); await water.click();
   await expect.poll(async () => (await saved(page, site.key)).reminders).toEqual([]);
 });
 
@@ -163,15 +164,12 @@ test('a two-column sum shows which step you are on', async ({ page, site }) => {
 });
 
 /* ---------- Carried over from the template's tests ---------- */
-test('a typed reminder that looks like code is shown as words and never runs', async ({ page, site }) => {
-  await site.open(page); await menu(page, 'Break reminders'); const nasty = '<img src=x onerror="document.title=1">';
-  await page.getByRole('textbox', { name: 'New reminder' }).fill(nasty); await page.getByRole('button', { name: 'Add reminder' }).click();
-  await expect(page.locator('#ksheet li span').first()).toHaveText(nasty); await expect(page.locator('#ksheet img')).toHaveCount(0); await expect(page).toHaveTitle(site.app.name);
-});
-
-test('an empty reminder is not added', async ({ page, site }) => {
-  await site.open(page); await menu(page, 'Break reminders'); await page.getByRole('textbox', { name: 'New reminder' }).fill('   '); await page.getByRole('button', { name: 'Add reminder' }).click();
-  await expect(page.locator('#ksheet')).toContainText('Type a reminder first.'); await expect(page.locator('#ksheet li')).toHaveCount(0);
+test('a reminder typed in an earlier version is kept, shown as words, and can be removed', async ({ page, site }) => {
+  const nasty = '<img src=x onerror="document.title=1">';
+  await site.open(page, { [site.key]: JSON.stringify({ ...Model_fresh, place: null, reminders: [nasty] }) }); await menu(page, 'Break reminders');
+  await expect(page.locator('#ksheet li span[data-private]')).toHaveText(nasty); await expect(page.locator('#ksheet img')).toHaveCount(0); await expect(page).toHaveTitle(site.app.name);
+  await page.getByRole('button', { name: 'Stand up and stretch.' }).click(); expect((await saved(page, site.key)).reminders).toEqual([nasty, 'Stand up and stretch.']);
+  await page.getByRole('button', { name: /^Remove/ }).click(); expect((await saved(page, site.key)).reminders).toEqual(['Stand up and stretch.']);
 });
 
 test('the walkthrough can be opened again from Help', async ({ page, site }) => {
@@ -207,7 +205,7 @@ test('About this app gives credit in the right order', async ({ page, site }) =>
 test('a card can be worked from the keyboard', async ({ page, site }) => {
   await site.open(page); await page.getByRole('button', { name: /^Count forward/ }).focus(); await page.keyboard.press('Enter');
   for (const d of String(await answer(page))) { await page.locator(`.keys [data-n="${d}"]`).focus(); await page.keyboard.press('Enter'); }
-  await page.getByRole('button', { name: 'Check' }).focus(); await page.keyboard.press('Enter'); await expect(page.getByText('Card 2 of 5')).toBeVisible();
+  await page.getByRole('button', { name: 'Check' }).focus(); await page.keyboard.press('Enter'); await expect(page.getByRole('button', { name: 'Next' })).toBeFocused(); await page.keyboard.press('Enter'); await expect(page.getByText('Card 2 of 5')).toBeVisible();
   await page.getByRole('button', { name: 'Menu', exact: true }).focus(); await page.keyboard.press('Enter'); await expect(page.locator('#sheet-title')).toBeFocused();
   await page.keyboard.press('Escape'); await expect(page.locator('#ksheet')).toBeHidden(); await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeFocused();
 });
@@ -216,7 +214,7 @@ test('it can be used by touch', async ({ page, site, hasTouch }) => {
   test.skip(!hasTouch, 'Only on phone sizes.');
   await site.open(page); await page.getByRole('button', { name: /^Count forward/ }).tap();
   for (const d of String(await answer(page))) await page.locator(`.keys [data-n="${d}"]`).tap();
-  await page.getByRole('button', { name: 'Check' }).tap(); await expect(page.getByText('Card 2 of 5')).toBeVisible();
+  await page.getByRole('button', { name: 'Check' }).tap(); await page.getByRole('button', { name: 'Next' }).tap(); await expect(page.getByText('Card 2 of 5')).toBeVisible();
   await page.getByRole('button', { name: 'Menu', exact: true }).tap(); await expect(page.locator('#ksheet')).toBeVisible(); await page.touchscreen.tap(20, 20); await expect(page.locator('#ksheet')).toBeHidden();
 });
 

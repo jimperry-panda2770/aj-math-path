@@ -3,13 +3,21 @@
 // Every version in version.js needs a list here. Each line: a short id that never changes, what to do, and what should happen.
 // Words in <b> are names on the screen, exactly as shown. This file is public: never put names or private details in it.
 APP.tests = {
+  '1.7.0': [
+    ['next', 'Finish any card.', 'The app says what was right, reads it, and waits until you tap <b>Next</b>.'],
+    ['hear', 'On a card, tap the letter A with sound waves beside the question.', 'The question is read again.'],
+    ['see-coins', 'Open a <b>Coins</b> card, then tap <b>See the coins</b>.', 'The four coins and their names appear. <b>Hide the coins</b> puts them away.'],
+    ['erase-one', 'Type two numbers on a card, then tap <b>Erase one</b>.', 'Only the last number goes.'],
+    ['ready-reminders', 'Open <b>Menu</b>, then <b>Break reminders</b>, and tap two.', 'Each gets a check mark, with nothing to type.'],
+    ['open-picture', 'Open Feedback on a card and look at the picture.', 'The question, numbers and coins can be seen.']
+  ],
   '1.6.0': [
     ['count-on', 'With <b>Guide me</b>, use <b>Solve It With Me</b> for 3 plus 5, then tap each shaded block.', 'The first 3 are already numbered, and the taps count 4 up to 8.'],
     ['count-down', 'With <b>Guide me</b>, solve 8 take away 3 and tap each shaded block.', 'Blocks fade as you count down to 5.'],
     ['count-any', 'Choose <b>Let me try</b> and tap the blocks of an addition in any order.', 'Each block is numbered in the order you tapped it.']
   ],
   '1.5.0': [
-    ['coin-photos', 'Choose <b>Coins</b>, then open a card and tap <b>Show me</b>.', 'The four coins are photos, upright and clear, with the dime smallest and the quarter largest.'],
+    ['coin-photos', 'Choose <b>Coins</b>, then open a card and tap <b>See the coins</b>.', 'The four coins are photos, upright and clear, with the dime smallest and the quarter largest.'],
     ['coin-colors', 'Look at the penny beside the other three.', 'Only the penny looks copper. The others look silver.']
   ],
   '1.4.0': [
