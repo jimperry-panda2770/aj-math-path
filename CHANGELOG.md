@@ -2,6 +2,14 @@
 
 What changed in each version, for developers. People see the notes in `version.js`.
 
+## [1.9.1] - 2027-01-01
+
+### Fixed
+- The built-in breaks are listed under Break reminders.
+
+### Removed
+- “Have a snack.” A saved choice is not shown at breaks, and stays until the person removes it.
+
 ## [1.9.0] - 2027-01-01
 
 ### Changed

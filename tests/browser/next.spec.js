@@ -51,7 +51,7 @@ test('twenty blocks can each be tapped on a phone', async ({ page, site }) => {
 
 test('a chosen button keeps its check mark on the same line', async ({ page, site }) => {
   await site.open(page);
-  for (const [line, chosen, other] of [[/Cards in a set/, '15 cards', '10 cards'], [/Break reminders/, 'Have a snack.', 'Look out a window.']]) {
+  for (const [line, chosen, other] of [[/Cards in a set/, '15 cards', '10 cards'], [/Break reminders/, 'Step outside for a minute.', 'Look out a window.']]) {
     await menu(page, line); const pick = page.getByRole('button', { name: chosen });
     if (await pick.getAttribute('aria-pressed') !== 'true') await pick.click();
     expect((await pick.boundingBox()).height).toBe((await page.getByRole('button', { name: other }).boundingBox()).height);

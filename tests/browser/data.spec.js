@@ -60,7 +60,7 @@ for (const old of [2, 3, 4]) test(`progress saved in shape ${old} is upgraded in
 });
 
 test('a full phone does not add or remove a reminder', async ({ page, site }) => {
-  await site.open(page); await menu(page, 'Break reminders'); const water = page.getByRole('button', { name: 'Get a drink of water.' }), snack = page.getByRole('button', { name: 'Have a snack.' });
+  await site.open(page); await menu(page, 'Break reminders'); const water = page.getByRole('button', { name: 'Get a drink of water.' }), snack = page.getByRole('button', { name: 'Step outside for a minute.' });
   await water.click(); await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); }; });
   await snack.click(); await expect(page.locator('#ktoast')).toContainText('wouldn’t save'); await expect(snack).toHaveAttribute('aria-pressed', 'false');
   await water.click(); await expect(water).toHaveAttribute('aria-pressed', 'true'); expect((await saved(page, site.key)).reminders).toEqual(['Get a drink of water.']);

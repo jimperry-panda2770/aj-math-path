@@ -92,7 +92,7 @@ test('checkboxes and round choices show, and whether they are ticked only in a s
 test('a reminder typed in an earlier version stays covered, and ready-made ones show', async ({ page, site }) => {
   await watch(page); await withInbox(site);
   await site.open(page, { [site.key]: JSON.stringify({ schema: 6, set: 5, mode: 'guide', voice: false, done: Object.fromEntries(Array.from({ length: 18 }, (_, i) => [i + 1, 0])), place: null, reminders: ['Zelda Quimby'] }) });
-  await page.evaluate(() => Kit.ACTIONS.reminders()); await expect(page.locator('#ksheet li')).toContainText('Zelda Quimby');
+  await page.evaluate(() => Kit.ACTIONS.reminders()); await expect(page.locator('#ksheet .reminders li')).toContainText('Zelda Quimby');
   const got = await picture(page); expect(got.words).toContain('Get a drink of water.'); expect(got.words).not.toContain('Zelda');
   await page.keyboard.press('Escape'); await page.getByRole('button', { name: /^Count things/ }).click();
   for (let i = 1; i <= 5; i++) { const n = await page.locator('.blocks button').count(); for (const d of String(n)) await page.locator(`[data-do="key"][data-n="${d}"]`).click(); await page.getByRole('button', { name: 'Check' }).click(); await page.getByRole('button', { name: 'Next' }).click(); }

@@ -12,9 +12,10 @@
   const when = at => new Date(at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
   const BREAKS = ['Take a sip of water.', 'Stretch your arms and shoulders.', 'Rest your eyes. Look at something far away.', 'Take three slow breaths.'];
   // Ready-made break reminders, chosen by tapping. Reminders typed in an earlier version are kept until removed.
-  const REMINDERS = ['Get a drink of water.', 'Stand up and stretch.', 'Look out a window.', 'Take five slow breaths.', 'Have a snack.', 'Step outside for a minute.'];
+  const REMINDERS = ['Get a drink of water.', 'Stand up and stretch.', 'Look out a window.', 'Take five slow breaths.', 'Step outside for a minute.'];
+  const RETIRED = 'Have a snack.'; // No longer offered or shown. A saved choice stays until the person removes it.
   // Words someone typed themselves are covered in the picture for feedback. Ready-made ones are not.
-  const reminderWords = r => (REMINDERS.includes(r) || BREAKS.includes(r) ? esc(r) : `<span data-private>${esc(r)}</span>`);
+  const reminderWords = r => (REMINDERS.includes(r) || BREAKS.includes(r) || r === RETIRED ? esc(r) : `<span data-private>${esc(r)}</span>`);
   // These are for this visit only, and are never saved.
   let own = null, entry2 = { a: '', b: '', op: 'add', box: 'a', note: '' }; // a problem the person types, and what they've typed so far
   let feeling = '', warm = null; // today's check-in and the warm-up: for this visit only
@@ -303,7 +304,7 @@
 
   function drawRest() {
     screen = 'rest';
-    const tips = [...state.reminders, ...BREAKS], tip = tips[(setsNow - 1) % tips.length], enough = setsNow >= 2;
+    const tips = [...state.reminders.filter(r => r !== RETIRED), ...BREAKS], tip = tips[(setsNow - 1) % tips.length], enough = setsNow >= 2;
     main.innerHTML = `${header()}<main id="main" class="trouble">${title('Set finished')}
       <p>You finished ${deck.length} cards. ${reminderWords(tip)}</p>${enough ? '<p>You’ve done two sets or more. This is a good place to stop.</p>' : ''}
       ${button('again', enough ? 'Keep going' : 'Done, next set', 'main')}${button('again', 'Skip the break')}${button('home', 'Stop for today')}</main>`;
@@ -446,8 +447,11 @@
 
   /* ---------- Break reminders ---------- */
   function reminders(note = '') {
-    const list = state.reminders, typedBefore = list.map((r, i) => [r, i]).filter(([r]) => !REMINDERS.includes(r));
-    open('Break reminders', `<p>Tap the ones you like. They take turns with ours after each set.</p>
+    const list = state.reminders, typedBefore = list.map((r, i) => [r, i]).filter(([r]) => !REMINDERS.includes(r) && r !== RETIRED);
+    const old = list.indexOf(RETIRED);
+    open('Break reminders', `${old < 0 ? '' : `<p>“${RETIRED}” is no longer offered, so it no longer shows. <button class="btn" type="button" data-do="unremind" data-i="${old}">OK, remove it</button></p>`}
+      <h3>Always included</h3><ul class="always">${BREAKS.map(b => `<li>${b}</li>`).join('')}</ul>
+      <h3>Add more</h3><p>Tap any you like. They take turns with the ones above.</p>
       <div class="picks" role="group" aria-label="Reminders">${REMINDERS.map((r, i) => `<button class="btn ${list.includes(r) ? 'main' : ''}" type="button" data-do="pickremind" data-i="${i}" aria-pressed="${list.includes(r)}"><span><span aria-hidden="true">${list.includes(r) ? '✓ ' : ''}</span>${r}</span></button>`).join('')}</div>
       ${typedBefore.length ? `<h3>Ones you typed before</h3><ul class="reminders">${typedBefore.map(([r, i]) => `<li>${reminderWords(r)}<button class="btn" type="button" data-do="unremind" data-i="${i}">Remove<span class="sr"> typed reminder</span></button></li>`).join('')}</ul>` : ''}
       <p role="status">${note}</p>`);
