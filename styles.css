@@ -63,6 +63,7 @@ main .btn.main { background: var(--acc); color: var(--accI); }
 .blocks { display: grid; grid-template-columns: repeat(5, minmax(0, 3.4rem)); justify-content: center; gap: .4rem; }
 .blocks button { aspect-ratio: 1; min-height: 44px; border: 2px solid var(--edge); border-radius: 10px; background: var(--card); font-size: 1.4rem; font-weight: 700; }
 .blocks .lit { background: var(--acc); color: var(--accI); }
+.blocks .next { border: 4px dashed var(--acc); background: color-mix(in srgb, var(--acc) 22%, var(--card)); }
 .numline { display: flex; flex-wrap: wrap; justify-content: space-between; margin: 0; padding: .3rem 0 0; list-style: none; border-top: 3px solid var(--edge); }
 .numline li { padding: .2rem .6rem; border: 2px solid transparent; border-radius: 999px; font-weight: 700; }
 .numline .lit { background: var(--acc); color: var(--accI); transition: background .4s, color .4s; }
