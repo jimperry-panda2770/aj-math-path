@@ -59,10 +59,9 @@ for (const old of [2, 3, 4]) test(`progress saved in shape ${old} is upgraded in
   expect(done(await saved(page, site.key))).toBe(9);
 });
 
-test('a full phone keeps a typed reminder in the box, and does not add or remove one', async ({ page, site }) => {
-  await site.open(page); await menu(page, 'Break reminders'); const box = page.getByRole('textbox', { name: 'New reminder' }), add = page.getByRole('button', { name: 'Add reminder' });
-  await box.fill('Saved one'); await add.click(); await expect(page.locator('#ksheet li')).toHaveCount(1);
-  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); }; });
-  await box.fill('Not saved'); await add.click(); await expect(page.locator('#ktoast')).toContainText('wouldn’t save'); await expect(page.locator('#ksheet li')).toHaveCount(1); await expect(box).toHaveValue('Not saved');
-  await page.locator('#ksheet li button').click(); await expect(page.locator('#ksheet li')).toHaveCount(1);
+test('a full phone does not add or remove a reminder', async ({ page, site }) => {
+  await site.open(page); await menu(page, 'Break reminders'); const water = page.getByRole('button', { name: 'Get a drink of water.' }), snack = page.getByRole('button', { name: 'Have a snack.' });
+  await water.click(); await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); }; });
+  await snack.click(); await expect(page.locator('#ktoast')).toContainText('wouldn’t save'); await expect(snack).toHaveAttribute('aria-pressed', 'false');
+  await water.click(); await expect(water).toHaveAttribute('aria-pressed', 'true'); expect((await saved(page, site.key)).reminders).toEqual(['Get a drink of water.']);
 });

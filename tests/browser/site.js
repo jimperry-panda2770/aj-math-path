@@ -60,7 +60,7 @@ const rightAnswer = page => page.evaluate(k => { const { place } = JSON.parse(lo
 const answerCard = async page => {
   const level = page.locator('[data-do="level"][data-level="2"]'), go = page.locator('[data-do="resume"]');
   if (await level.isVisible()) await ((await go.isVisible()) ? go : level).click();
-  await type(page, await rightAnswer(page)); await page.getByRole('button', { name: 'Check' }).click();
+  await type(page, await rightAnswer(page)); await page.getByRole('button', { name: 'Check' }).click(); const next = page.locator('[data-do="next"]'); if (await next.count()) await next.click();
 };
 const done = value => Object.values(value.done).reduce((sum, n) => sum + n, 0);
 

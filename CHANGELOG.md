@@ -2,6 +2,18 @@
 
 What changed in each version, for developers. People see the notes in `version.js`.
 
+## [1.7.0] - 2027-01-01
+
+### Added
+- An answered card stays up until Next is tapped, and is read aloud.
+- A button beside each question reads it again.
+
+### Changed
+- The coin chart is hidden until See the coins is tapped, and the coin description sits under the question.
+- Erase is now Erase one, outlined in the warning color, with a short hint.
+- Break reminders are a ready-made list. Typed reminders from earlier versions are kept, and can be removed. The saved shape is unchanged.
+- Feedback pictures are open (`pictures: 'open'`), with typed reminders still covered.
+
 ## [1.6.0] - 2027-01-01
 
 ### Added

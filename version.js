@@ -6,7 +6,7 @@ self.APP = {
   // Names the saved information on people's phones. Once an app is published, NEVER change it, or they lose sight of their data.
   id: 'aj-math-path',
   name: 'AJ Math Path',
-  version: '1.6.0',
+  version: '1.7.0',
   // The template version this app was last matched with. The update-from-template skill changes it.
   template: '1.3.3',
   url: 'https://jimperry-panda2770.github.io/aj-math-path/',
@@ -32,10 +32,21 @@ self.APP = {
   // false: feedback carries no number that stays with a phone, so messages can't be tied together.
   lastingNumber: false,
 
+  // Nothing here is private: the answers are only numbers. Reminders typed in earlier versions are marked data-private in app.js.
+  pictures: 'open',
+
   // Shows the tester checklist from checks.js. Use false when Jim says the app is ready.
   testing: true,
 
   notes: [
+    { version: '1.7.0', date: 'January 1, 2027', main: 'The app now waits for you to tap Next after each card.', items: [
+      'What was right stays on the screen until you tap Next.',
+      'A button beside each question reads it again.',
+      'Coin pictures with names stay tucked away until you tap See the coins.',
+      'The erase button is easier to see, and is now called Erase one.',
+      'Break reminders are chosen by tapping, with nothing to type.',
+      'A picture you add to feedback now shows the screen instead of covering it.'
+    ] },
     { version: '1.6.0', date: 'January 1, 2027', main: 'You can now tap the blocks in addition and subtraction.', items: [
       'Guide me counts on from the first number, or counts down from the top number, one shaded block at a time.',
       'Let me try lets you tap blocks in any order.'
