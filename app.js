@@ -505,19 +505,16 @@
   ];
   ACTIONS.help = () => { Kit.help(HELP, row('walk', 'Show me around', 'walk')); allSafe(); };
 
+  // Only the app's own words, so a picture for feedback can show them.
   const STEPS = [
-    ['Welcome', 'This is gentle math practice. There are no timers and no scores.'],
-    ['Pick how', 'Guide me shows help first. Let me try lets you work on your own.'],
-    ['Stop any time', 'Your place is kept. A short break idea follows each set of cards.'],
-    ['Need a hand?', 'The question mark opens Help. The three dots open the menu.']
+    { head: 'Welcome', html: '<p>This is gentle math practice. There are no timers and no scores.</p>' },
+    { head: 'Pick how', html: '<p><b>Guide me</b> shows help first. <b>Let me try</b> lets you work on your own.</p>' },
+    { head: 'Answer a card', html: '<p>Tap the numbers, then <b>Check</b>. Wrong number? Tap <b>Erase one</b>.</p>' },
+    { head: 'Take your time', html: '<p>After each card, tap <b>Next</b> when you’re ready.</p>' },
+    { head: 'Stop any time', html: '<p>Your place is kept. A short break idea follows each set of cards.</p>' },
+    { head: 'Need a hand?', html: '<p>The question mark opens <b>Help</b>. The three dots open the menu.</p>' }
   ];
-  function walk(n) {
-    const last = n === STEPS.length - 1;
-    open(STEPS[n][0], `<p class="soft small">Step ${n + 1} of ${STEPS.length}</p><p>${STEPS[n][1]}</p>${last ? '' : `<button class="btn main" type="button" data-do="walkto" data-n="${n + 1}">Next</button>`}${n ? `<button class="btn" type="button" data-do="walkto" data-n="${n - 1}">Back</button>` : ''}`, last ? 'Start' : 'Skip');
-    allSafe(); Kit.whenClosed(() => store.set('walked', true));
-  }
-  ACTIONS.walk = () => walk(0);
-  ACTIONS.walkto = button => walk(Number(button.dataset.n));
+  ACTIONS.walk = () => Kit.walk('Show me around', STEPS, { words: 'own', then: () => store.set('walked', true) });
 
   /* ---------- Start ---------- */
   // Words about the app, never the person, that can go with feedback.
@@ -534,7 +531,7 @@
   if (typeof Back === 'object') Back.start({ back: () => { if (screen === 'home') return false; ACTIONS.home(); return true; }, depth: () => 1 });
   Kit.startUpdates();
   if (loaded.status === 'upgraded') toast('Your progress was updated for this version. A copy from before is in Backup.');
-  if (state && !store.get('walked')) walk(0);
+  if (state && !store.get('walked')) ACTIONS.walk();
   // Asks the browser not to clear this app's information when space runs low. It may say no.
   navigator.storage?.persist?.().catch(() => {});
 }

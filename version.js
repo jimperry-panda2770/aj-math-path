@@ -6,9 +6,9 @@ self.APP = {
   // Names the saved information on people's phones. Once an app is published, NEVER change it, or they lose sight of their data.
   id: 'aj-math-path',
   name: 'AJ Math Path',
-  version: '1.8.0',
+  version: '1.9.0',
   // The template version this app was last matched with. The update-from-template skill changes it.
-  template: '1.3.3',
+  template: '1.5.1',
   url: 'https://jimperry-panda2770.github.io/aj-math-path/',
 
   // The address that receives feedback. Blank means feedback is off and nothing is sent or stored.
@@ -39,6 +39,11 @@ self.APP = {
   testing: true,
 
   notes: [
+    { version: '1.9.0', date: 'January 1, 2027', main: 'A new walkthrough, with one step on each screen.', items: [
+      'Back and Next stay in the same place.',
+      'Read aloud, Feedback and an X to close are at the top.',
+      'Short messages no longer cover buttons.'
+    ] },
     { version: '1.8.0', date: 'January 1, 2027', main: 'A set is now 15 cards, and you can change it to 5 or 10.', items: [
       'Choose 5, 10 or 15 cards in Menu, then Cards in a set.',
       'Count things now goes up to 20.',

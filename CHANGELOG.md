@@ -2,6 +2,12 @@
 
 What changed in each version, for developers. People see the notes in `version.js`.
 
+## [1.9.0] - 2027-01-01
+
+### Changed
+- Shared kit 2.3.1 (from 2.2.3), with its checks. The walkthrough uses `Kit.walk()`, and covers the erase button and Next.
+- Added `npm run check:standards`, which warns about standards an app is missing.
+
 ## [1.8.0] - 2027-01-01
 
 ### Added
