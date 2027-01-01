@@ -166,7 +166,7 @@ test('bringing back a backup on a full phone changes nothing, whichever write fa
 });
 
 test('the clean-up step keeps only known parts, and a file can’t sneak anything in', () => {
-  const sneaky = JSON.parse(samples[5].replace('{', '{"extra":1,"__proto__":{"admin":true},').replace('Water the plant', '<img src=x onerror=alert(1)>'));
+  const sneaky = JSON.parse(('{"extra":1,"__proto__":{"admin":true},' + samples[5].slice(1)).replace('Water the plant', '<img src=x onerror=alert(1)>'));
   const clean = Model.tidy(sneaky); assert.deepEqual(Object.keys(clean), ['schema', 'mode', 'voice', 'done', 'place', 'reminders']); assert.equal(clean.admin, undefined);
   assert.equal(clean.reminders[0], '<img src=x onerror=alert(1)>', 'words are kept as words');
 });
