@@ -2,6 +2,14 @@
 
 What changed in each version, for developers. People see the notes in `version.js`.
 
+## [1.4.0] - 2027-01-01
+
+### Added
+- You solved it keeps the finished sum and writes out each column.
+
+### Changed
+- The borrowed 1 in subtraction is small, raised and colored.
+
 ## [1.3.0] - 2026-12-31
 
 ### Changed
