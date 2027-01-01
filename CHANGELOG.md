@@ -2,6 +2,11 @@
 
 What changed in each version, for developers. People see the notes in `version.js`.
 
+## [1.1.0] - 2026-12-31
+
+### Added
+- Music note in the top bar, turning reading cards by itself on and off, using the kit's `note` icon.
+
 ## [1.0.1] - 2026-12-31
 
 ### Fixed

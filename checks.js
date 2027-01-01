@@ -3,6 +3,10 @@
 // Every version in version.js needs a list here. Each line: a short id that never changes, what to do, and what should happen.
 // Words in <b> are names on the screen, exactly as shown. This file is public: never put names or private details in it.
 APP.tests = {
+  '1.1.0': [
+    ['sound-note', 'Tap the music note at the top, then start a card. Tap the note again.', 'A line through the note means cards aren’t read by themselves. Without the line, new cards are read.'],
+    ['sound-menu', 'Tap the music note so it has a line through it, then open <b>Menu</b>.', 'It says <b>Read cards by itself: Off</b>.']
+  ],
   '1.0.1': [
     ['blocks-guide', 'Tap <b>Guide me</b>, then <b>Count things</b>. Tap a block that isn’t shaded, then the shaded one.', 'The first tap asks for the shaded block. The shaded one shows 1, and the shade moves on.'],
     ['blocks-try', 'Tap <b>Let me try</b>, then <b>Count things</b>. Tap the blocks in any order.', 'Each number shows on the block you tapped, and no block counts twice.']
