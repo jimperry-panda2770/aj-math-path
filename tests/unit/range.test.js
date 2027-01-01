@@ -19,7 +19,7 @@ test('the usual range gives the same cards as before', () => {
 });
 
 test('progress from shape 6 gains the usual ranges, and a set under way keeps its numbers', () => {
-  const old = JSON.parse(samples[6]), now = plain(Model.migrations[7](old));
+  const old = JSON.parse(samples[6]), now = plain(Model.migrations[8](Model.migrations[7](old)));
   assert.deepEqual(now.range, { count: 0, add: 100, sub: 100 }); assert.equal(now.place.max, 0); assert.deepEqual(plain(Model.tidy(now)), now);
 });
 

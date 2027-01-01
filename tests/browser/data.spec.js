@@ -6,7 +6,7 @@ const pick = async (page, name, text) => page.locator('#pick').setInputFiles({ n
 test('progress saved in shape 1 is upgraded, keeps its place, and the original is kept', async ({ page, site }) => {
   await site.open(page, { [site.key]: samples[1] }); await expect(page.locator('#ktoast')).toContainText('updated for this version'); await expect(page.locator('[data-do="resume"]')).toContainText('Count forward, card 4');
   expect(await page.evaluate(key => localStorage.getItem(Object.keys(localStorage).find(x => x.startsWith(`${key}.copy.`))), site.key)).toBe(samples[1]);
-  await page.reload(); expect(await saved(page, site.key)).toEqual({ ...JSON.parse(samples[7]), reminders: [] });
+  await page.reload(); expect(await saved(page, site.key)).toEqual({ ...JSON.parse(samples[8]), reminders: [] });
 });
 
 test('damaged information is explained, can be saved as a file, and is never overwritten', async ({ page, site }) => {
@@ -22,18 +22,18 @@ test('information from a newer version is left alone', async ({ page, site }) =>
 });
 
 test('a backup file can be saved, brought back, and undone', async ({ page, site }) => {
-  await site.open(page, { [site.key]: samples[7] }); await menu(page, 'Backup'); const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save a backup file' }).click()]);
-  expect(file.suggestedFilename()).toMatch(/^[\w-]+-backup-\d{4}-\d\d-\d\d\.json$/); const text = fs.readFileSync(await file.path(), 'utf8'); expect(JSON.parse(text).data).toEqual(JSON.parse(samples[7]));
-  await answerCard(page); await page.getByRole('button', { name: 'Stop for now' }).click(); const later = await saved(page, site.key); expect(later).not.toEqual(JSON.parse(samples[7]));
+  await site.open(page, { [site.key]: samples[8] }); await menu(page, 'Backup'); const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save a backup file' }).click()]);
+  expect(file.suggestedFilename()).toMatch(/^[\w-]+-backup-\d{4}-\d\d-\d\d\.json$/); const text = fs.readFileSync(await file.path(), 'utf8'); expect(JSON.parse(text).data).toEqual(JSON.parse(samples[8]));
+  await answerCard(page); await page.getByRole('button', { name: 'Stop for now' }).click(); const later = await saved(page, site.key); expect(later).not.toEqual(JSON.parse(samples[8]));
   await menu(page, 'Backup'); await pick(page, 'backup.json', text); await expect(page.locator('#ksheet')).toContainText('It has 9 cards done'); expect(await saved(page, site.key)).toEqual(later);
-  await page.getByRole('button', { name: 'Bring it back' }).click(); await expect(page.locator('[data-do="resume"]')).toContainText('card 4'); expect(await saved(page, site.key)).toEqual(JSON.parse(samples[7]));
+  await page.getByRole('button', { name: 'Bring it back' }).click(); await expect(page.locator('[data-do="resume"]')).toContainText('card 4'); expect(await saved(page, site.key)).toEqual(JSON.parse(samples[8]));
   await menu(page, 'Backup'); await page.getByRole('button', { name: /^Bring back the copy/ }).first().click(); await page.getByRole('button', { name: 'Bring it back' }).click(); await expect(page.locator('[data-do="resume"]')).toContainText('card 5'); expect(await saved(page, site.key)).toEqual(later);
 });
 
 test('bad backup files are explained, and nothing changes', async ({ page, site }) => {
-  await site.open(page, { [site.key]: samples[7] }); const good = await page.evaluate(() => { const d = Data.create(Model); return d.backup(d.load().state); });
-  for (const [text, why] of [[good.slice(0, 300), 'damaged or incomplete'], ['', 'empty'], ['{"a":1}', 'isn’t a backup file'], [good.replace('"mode": "try"', '"mode": "guide"'), 'changed or damaged'], [good.replace('"schema": 7', '"schema": 9'), 'newer version'], [good.replace(/"app": "[^"]+"/, '"app": "x"'), 'different app']]) {
-    await menu(page, 'Backup'); await pick(page, 'bad.json', text); await expect(page.locator('dialog.working p')).toContainText(why); await page.getByRole('button', { name: 'OK', exact: true }).click(); await page.locator('#ksheet').getByRole('button', { name: 'Close' }).click(); expect(await saved(page, site.key)).toEqual(JSON.parse(samples[7]));
+  await site.open(page, { [site.key]: samples[8] }); const good = await page.evaluate(() => { const d = Data.create(Model); return d.backup(d.load().state); });
+  for (const [text, why] of [[good.slice(0, 300), 'damaged or incomplete'], ['', 'empty'], ['{"a":1}', 'isn’t a backup file'], [good.replace('"mode": "try"', '"mode": "guide"'), 'changed or damaged'], [good.replace('"schema": 8', '"schema": 9'), 'newer version'], [good.replace(/"app": "[^"]+"/, '"app": "x"'), 'different app']]) {
+    await menu(page, 'Backup'); await pick(page, 'bad.json', text); await expect(page.locator('dialog.working p')).toContainText(why); await page.getByRole('button', { name: 'OK', exact: true }).click(); await page.locator('#ksheet').getByRole('button', { name: 'Close' }).click(); expect(await saved(page, site.key)).toEqual(JSON.parse(samples[8]));
   }
 });
 
@@ -48,7 +48,7 @@ test('a full phone is reported, and the saved progress stays as it was', async (
 });
 
 test('erasing asks first, and only removes this app’s information', async ({ page, site }) => {
-  await site.open(page, { [site.key]: samples[7], 'another-app.data': 'keep me' }); await menu(page, 'Backup'); await page.getByRole('button', { name: 'Erase everything' }).click(); await page.getByRole('button', { name: 'Cancel' }).click(); expect(done(await saved(page, site.key))).toBe(9);
+  await site.open(page, { [site.key]: samples[8], 'another-app.data': 'keep me' }); await menu(page, 'Backup'); await page.getByRole('button', { name: 'Erase everything' }).click(); await page.getByRole('button', { name: 'Cancel' }).click(); expect(done(await saved(page, site.key))).toBe(9);
   await menu(page, 'Backup'); await page.getByRole('button', { name: 'Erase everything' }).click(); await page.locator('#ksheet').getByRole('button', { name: 'Erase everything' }).click(); await expect(page.locator('[data-do="resume"]')).toHaveCount(0);
   expect(await page.evaluate(k => [localStorage.getItem(k), localStorage.getItem('another-app.data')], site.key)).toEqual([null, 'keep me']);
 });

@@ -162,3 +162,13 @@ main.card .tenslabel { margin: 0; font-size: .95rem; }
 .ranges { display: flex; flex-wrap: wrap; gap: .4rem; }
 #ksheet .ranges .btn { flex: 1 1 auto; width: auto; min-width: 44px; padding-inline: .3rem; white-space: nowrap; }
 .ranges + h3, #ksheet p + h3 { margin-top: .6rem; }
+
+/* How many in one? */
+.pairup { display: flex; justify-content: center; align-items: center; gap: 1rem; }
+.pairup > span:not(.into) { display: grid; justify-items: center; gap: .2rem; }
+.pairup .into { font-weight: 700; }
+.dollar { display: grid; place-items: center; width: 130px; height: 64px; border: 3px solid var(--edge); border-radius: 8px; font-size: 1.6rem; font-weight: 700; background: var(--card); }
+.heap { display: flex; flex-wrap: wrap; justify-content: center; gap: .2rem; margin-block: .4rem; }
+.heap .coin { width: 28px; height: 28px; }
+.pairup .coin { zoom: .75; }
+.dollar { height: 56px; }
