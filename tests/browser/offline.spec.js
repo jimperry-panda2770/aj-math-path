@@ -12,7 +12,9 @@ test('every file is kept on the device, in this app’s own folder', async ({ pa
 test('without a signal it opens, reloads, saves and shows every screen', async ({ page, context, site }) => {
   await site.open(page); await site.ready(page); await answerCard(page); await context.setOffline(true);
   await page.reload(); expect(done(await saved(page, site.key))).toBe(1); await answerCard(page); await page.reload(); expect(done(await saved(page, site.key))).toBe(2); await expect(page.locator('[data-do="resume"]')).toContainText('card 3');
-  for (const name of ['Colors and text size', 'Backup', 'Feedback', 'Put it on your phone', 'What’s new', 'Privacy', 'About this app']) { await menu(page, name); await expect(page.locator('#sheet-title')).toBeVisible(); await page.locator('#ksheet .foot .btn').click(); }
+  for (const name of ['Colors and text size', 'Backup', 'Feedback', 'Put it on your phone', 'What’s new', 'Privacy', 'About this app']) { await menu(page, name);
+    if (name === 'Feedback' && site.app.inbox) { await expect(page.locator('#kfeed')).toBeVisible(); await page.keyboard.press('Escape'); await expect(page.locator('#kfeed')).toBeHidden(); if (await page.locator('#ksheet[open]').count()) await page.keyboard.press('Escape'); await expect(page.locator('#ksheet[open]')).toHaveCount(0); continue; }
+    await expect(page.locator('#sheet-title')).toBeVisible(); await page.locator('#ksheet .foot .btn').click(); }
   const second = await context.newPage(); await second.goto(`${site.url}?from=home`); await expect(second.locator('[data-do="resume"]')).toContainText('card 3'); await second.goto(`${site.url}index.html`); await expect(second.locator('[data-do="resume"]')).toContainText('card 3');
   expect(await page.evaluate(async () => (await Promise.all(['icon-192.png', 'icon-512.png', 'manifest.webmanifest'].map(f => fetch(f)))).every(r => r.ok))).toBe(true);
 });

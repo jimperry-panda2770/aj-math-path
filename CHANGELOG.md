@@ -2,6 +2,14 @@
 
 What changed in each version, for developers. People see the notes in `version.js`.
 
+## [1.2.0] - 2026-12-31
+
+### Added
+- Feedback address, which turns on the speech bubble, sending from the tester checklist, and Vote on ideas. New outside addresses: script.google.com and script.googleusercontent.com.
+
+### Fixed
+- With the speech bubble showing, the header ran off a 320 px screen at the largest text size. It now wraps onto a second row.
+
 ## [1.1.0] - 2026-12-31
 
 ### Added

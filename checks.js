@@ -3,6 +3,11 @@
 // Every version in version.js needs a list here. Each line: a short id that never changes, what to do, and what should happen.
 // Words in <b> are names on the screen, exactly as shown. This file is public: never put names or private details in it.
 APP.tests = {
+  '1.2.0': [
+    ['header-small', 'On a phone, open <b>Menu</b>, then <b>Colors and text size</b>, and choose the largest text. Close it.', 'The speech bubble, help and menu buttons are all fully on the screen.'],
+    ['send-feedback', 'Tap the speech bubble at the top, choose stars and <b>Comment</b>, write a few words and tap <b>Send</b>.', 'It says the feedback was sent.'],
+    ['send-issue', 'Open <b>Menu</b>, then <b>Tester checklist</b>. On any item tap <b>Issue</b>, describe it and tap <b>Send the issue</b>.', 'It says the issue was sent.']
+  ],
   '1.1.0': [
     ['sound-note', 'Tap the music note at the top, then start a card. Tap the note again.', 'A line through the note means cards aren’t read by themselves. Without the line, new cards are read.'],
     ['sound-menu', 'Tap the music note so it has a line through it, then open <b>Menu</b>.', 'It says <b>Read cards by itself: Off</b>.']
