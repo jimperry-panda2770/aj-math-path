@@ -29,7 +29,9 @@
 
   /* ---------- Screens ---------- */
   // A picture for feedback covers everything, except parts marked data-safe. Mark only the app's own fixed words, never anything people type.
-  const header = () => `<header class="top" data-safe><b>${esc(APP.name)}</b>${talkBtn()}<button type="button" data-do="help" aria-label="Help">${icon('help')}</button><button type="button" data-do="menu" aria-label="Menu">${icon('more')}</button></header>`;
+  const header = () => `<header class="top" data-safe><b>${esc(APP.name)}</b>${soundBtn()}${talkBtn()}<button type="button" data-do="help" aria-label="Help">${icon('help')}</button><button type="button" data-do="menu" aria-label="Menu">${icon('more')}</button></header>`;
+  // The music note turns reading cards by itself on and off. A line through it means off.
+  const soundBtn = () => `<button type="button" data-do="voice" aria-label="Read cards by itself" aria-pressed="${state?.voice === true}">${icon('note', !state?.voice)}</button>`;
   const title = text => `<div class="titled"><h1 tabindex="-1" data-safe>${text}</h1><button class="rd" type="button" data-do="read" aria-label="Read this screen aloud">${icon('aloud')}</button></div>`;
   const button = (action, words, extra = '') => `<button class="btn ${extra}" type="button" data-do="${action}">${words}</button>`;
   const aloud = text => { if (state.voice) Kit.speak(text); };
@@ -386,7 +388,18 @@
   /* ---------- Menu ---------- */
   ACTIONS.menu = () => { open('Menu', `<div class="menu">${self.Beta?.menu() ?? ''}${APP.looks ? row('look', 'Colors and text size', 'look') : ''}${state ? row('aloud', `Read cards by itself: ${state.voice ? 'On' : 'Off'}`, 'voice') : ''}${state ? row('news', 'Break reminders', 'reminders') : ''}${row('save', 'Backup', 'backups')}${row('talk', 'Feedback', 'feedback')}${voting ? Vote.mark(row('talk', 'Vote on ideas', 'vote')) : ''}${APP.share ? row('share', 'Share', 'share') : ''}${row('phone', 'Put it on your phone', 'install')}${row('news', 'What’s new', 'news')}${APP.more ? row('apps', 'More of our apps', 'apps') : ''}${row('lock', 'Privacy', 'privacy')}${row('info', 'About this app', 'credits')}</div>`); allSafe(); };
 
-  ACTIONS.voice = () => { state.voice = !state.voice; const kept = save(); if (!state.voice) Kit.hush(); close(); if (kept) toast(state.voice ? 'Cards are read by themselves.' : 'Cards are no longer read by themselves.'); };
+  ACTIONS.voice = button => {
+    const inHeader = !!button.closest('header.top');
+    if (inHeader && document.documentElement.dataset.voice === 'no') { toast('This device has no voice stored for reading.'); return; }
+    state.voice = !state.voice;
+    const kept = save(); if (!kept) state.voice = !state.voice;
+    if (!state.voice) Kit.hush();
+    if (!inHeader) close();
+    // Change only the note, so the screen, what was typed and what is being read aloud stay as they are.
+    const note = $('header.top [data-do="voice"]'); if (note) note.outerHTML = soundBtn();
+    if (inHeader) $('header.top [data-do="voice"]').focus();
+    if (kept) toast(state.voice ? 'Cards are read by themselves.' : 'Cards are no longer read by themselves.');
+  };
 
   ACTIONS.privacy = () => { open('Privacy', `<p>Your progress, settings, break reminders and earlier copies stay on this device. There is no account, no advertising and no tracking.</p><p>${APP.inbox ? 'If you send feedback, it includes your stars, your comment, the app’s version and, if you leave the box checked, the screen you were on. A picture of the screen goes only if you tick its box, with your words covered. Feedback never includes your answers, a name or an email.' + (APP.lastingNumber === false ? '' : ' A random number shows which messages came from the same device.') + (voting ? ` ${Vote.privacy}` : '') : 'Nothing you enter is sent anywhere.'}</p><p>Like any website, the company that hosts the app’s files can see that a device asked for them.</p><p>Clearing the browser’s data erases your progress, so save a backup file now and then.</p>`); allSafe(); };
 
@@ -405,7 +418,7 @@
     ['The Back button', ['Your phone’s Back button closes what’s open, or goes back to the first screen. There, press it twice to leave.']],
     ...(APP.inbox ? [['Feedback', ['Tap the speech bubble on any screen. It opens on top, so you don’t lose your place.']]] : []),
     ...(voting ? [Vote.topic('Open <b>Menu</b>, then <b>Vote on ideas</b>.')] : []),
-    ['Colors, text size and read aloud', ['Tap <b>Menu</b>, then <b>Colors and text size</b>. For light and dark, <b>System</b> follows your phone.', 'The letter A with sound waves reads the screen to you. Cards are also read by themselves. You can turn that off in <b>Menu</b>. Reading needs a voice on your device.']],
+    ['Colors, text size and read aloud', ['Tap <b>Menu</b>, then <b>Colors and text size</b>. For light and dark, <b>System</b> follows your phone.', 'The letter A with sound waves reads the screen to you. Cards are also read by themselves. Tap the music note at the top to turn that off or on. A line through it means off. Reading needs a voice on your device.']],
     ...(self.Beta?.on() ? [['Testing', ['This app is still being tested. Tap <b>Menu</b>, then <b>Tester checklist</b>, to see what to try.']]] : [])
   ];
   ACTIONS.help = () => { Kit.help(HELP, row('walk', 'Show me around', 'walk')); allSafe(); };
